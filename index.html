@@ -54,12 +54,14 @@
     cursor: pointer; position: relative; transition: transform .08s; }
   .card:active { transform: scale(.985); }
   .card.triggered { box-shadow: var(--shadow), inset 0 0 0 2px var(--warn); }
-  .top { display: grid; grid-template-columns: 1fr 96px auto; align-items: center; gap: 10px; }
+  .top { display: grid; grid-template-columns: fit-content(44%) minmax(96px, 1fr) auto; align-items: center; gap: 10px; }
   .who { min-width: 0; }
   .sym { font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
   .bell { font-size: 11px; margin-left: 4px; vertical-align: 2px; }
   .name { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .spark { width: 96px; height: 34px; display: block; }
+  .spark { width: 100%; height: 34px; display: flex; gap: 6px; align-items: stretch; }
+  .spark .sl { flex: 1; min-width: 0; height: 34px; }
+  .spark .sc { width: 18px; height: 34px; flex: none; }
   .px { text-align: right; }
   .price { font-weight: 650; font-size: 16px; }
   .badge { display: inline-block; margin-top: 3px; padding: 2px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 600; }
@@ -85,8 +87,8 @@
   th:first-child, td:first-child { text-align: left; padding-left: 18px; }
   td .name { max-width: 220px; }
   td.ret span { display: inline-block; min-width: 66px; padding: 3px 8px; border-radius: 8px; font-weight: 600; }
-  td.sparkcell { width: 110px; }
-  td.sparkcell .spark { width: 100px; }
+  td.sparkcell { width: 130px; }
+  td.sparkcell .spark { width: 124px; }
   tr.triggered td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
   @media (min-width: 720px) {
     #cards { display: none; }

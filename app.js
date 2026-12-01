@@ -53,35 +53,32 @@
   // The candle is scaled to today's range and the previous close, so its shape is always readable;
   // the O/H/L/C row and the badge show how big the move was.
   function sparkline(vals, days) {
-    if (!vals || vals.length < 2) return '<svg class="spark"></svg>';
+    if (!vals || vals.length < 2) return '<div class="spark"></div>';
     const today = vals[0];
-    const hasCandle = today.o != null;
     const past = vals.slice(0, days + 1).reverse();   // oldest → newest, through today
     const W = 100, H = 34, P = 2;
-    const lineW = hasCandle ? 74 : W;
     const lo = Math.min(...past.map(v => v.c)), hi = Math.max(...past.map(v => v.c)), span = hi - lo || 1;
     const y = v => P + (1 - (v - lo) / span) * (H - 2 * P);
-    const xy = past.map((v, i) => [(i / (past.length - 1)) * lineW, y(v.c)]);
-    const line = xy.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const line = past.map((v, i) => ((i / (past.length - 1)) * W).toFixed(1) + ',' + y(v.c).toFixed(1)).join(' ');
     const color = today.c >= past[0].c ? 'var(--up)' : 'var(--down)';
-    let svg = '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
-      + '<polygon points="0,' + H + ' ' + line + ' ' + lineW + ',' + H + '" fill="' + color + '" opacity=".12"/>'
+    let html = '<div class="spark"><svg class="sl" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
+      + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="' + color + '" opacity=".12"/>'
       + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.8" '
-      + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
-    if (hasCandle) {
+      + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+    if (today.o != null) {
+      // Today's candle, scaled to today's range and the previous close (dashed line).
       const pc = vals[1] ? vals[1].c : today.o;
       const clo = Math.min(today.l, pc), chi = Math.max(today.h, pc), cspan = chi - clo || 1;
       const cy = v => P + (1 - (v - clo) / cspan) * (H - 2 * P);
       const cc = today.c >= today.o ? 'var(--up)' : 'var(--down)';
-      const cx = 91, top = Math.min(cy(today.o), cy(today.c)), bot = Math.max(cy(today.o), cy(today.c));
-      svg += '<line x1="80" x2="100" y1="' + cy(pc).toFixed(1) + '" y2="' + cy(pc).toFixed(1)
-        + '" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2" opacity=".6" vector-effect="non-scaling-stroke"/>'
-        + '<line x1="' + cx + '" x2="' + cx + '" y1="' + cy(today.h).toFixed(1) + '" y2="' + cy(today.l).toFixed(1)
-        + '" stroke="' + cc + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'
-        + '<rect x="' + (cx - 5) + '" y="' + top.toFixed(1) + '" width="10" height="' + Math.max(bot - top, 1.5).toFixed(1)
-        + '" fill="' + cc + '" rx=".8"/>';
+      const top = Math.min(cy(today.o), cy(today.c)), bot = Math.max(cy(today.o), cy(today.c));
+      html += '<svg class="sc" viewBox="0 0 18 ' + H + '" aria-hidden="true">'
+        + '<line x1="0" x2="18" y1="' + cy(pc).toFixed(1) + '" y2="' + cy(pc).toFixed(1)
+        + '" stroke="var(--muted)" stroke-dasharray="2 2" opacity=".6"/>'
+        + '<line x1="9" x2="9" y1="' + cy(today.h).toFixed(1) + '" y2="' + cy(today.l).toFixed(1) + '" stroke="' + cc + '" stroke-width="1.5"/>'
+        + '<rect x="5" y="' + top.toFixed(1) + '" width="8" height="' + Math.max(bot - top, 1.5).toFixed(1) + '" rx="1" fill="' + cc + '"/></svg>';
     }
-    return svg + '</svg>';
+    return html + '</div>';
   }
 
   function ohlcRow(v) {
