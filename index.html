@@ -74,6 +74,16 @@
   .chip span { font-size: 12.5px; font-weight: 600; }
   .up { color: var(--up); } .down { color: var(--down); } .na { color: var(--muted); }
   .err { color: var(--down); font-size: 12.5px; margin-top: 8px; }
+  .trend { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .trow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tpill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .tpill.up { background: rgba(var(--up-rgb), .16); color: var(--up); }
+  .tpill.down { background: rgba(var(--down-rgb), .16); color: var(--down); }
+  .tpill.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .tpill.side { background: var(--card2); color: var(--muted); }
+  .tmove { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .tmove b { font-weight: 650; }
+  .tdetail { margin-top: 6px; font-size: 12px; color: var(--muted); }
 
   /* PC: table */
   .tablewrap { display: none; margin: 8px 16px; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
@@ -153,11 +163,7 @@
       <option value="">My order</option>
       <option value="sym">A–Z</option>
       <option value="r1d">Today</option>
-      <option value="r5d">5 days</option>
-      <option value="r1m">1 month</option>
-      <option value="r6m">6 months</option>
-      <option value="rytd">YTD</option>
-      <option value="r1y">1 year</option>
+      <option value="tscore">Trend score</option>
     </select>
   </div>
 </header>
@@ -173,12 +179,12 @@
         <th data-key="sym">Symbol</th>
         <th data-key="price">Price</th>
         <th data-key="spark" class="nosort">1 month</th>
-        <th data-key="r1d">1D</th>
-        <th data-key="r5d">5D</th>
-        <th data-key="r1m">1M</th>
-        <th data-key="r6m">6M</th>
-        <th data-key="rytd">YTD</th>
-        <th data-key="r1y">1Y</th>
+        <th data-key="r1d">Today</th>
+        <th data-key="tscore" style="text-align:left">Trend</th>
+        <th data-key="tmove">3-mo move</th>
+        <th data-key="tscore">Score</th>
+        <th data-key="tr2">R²</th>
+        <th class="nosort" style="text-align:left">50-day average</th>
       </tr>
     </thead>
     <tbody id="rows"></tbody>

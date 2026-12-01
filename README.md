@@ -23,7 +23,14 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 - **Today's candle:** each card shows today's candle next to the 1-month line (the dashed line is the previous close), with the day's open, high, low and close (O/H/L/C) underneath.
 - **Charts:** tap a stock, then tap a period box (1D, 5D, 1M, 6M, YTD, 1Y) to chart that period. Switch between **Line** and **Candles** at the top right. 1D shows today's candle with its prices labeled. Long periods use weekly candles. Tap or drag on a chart to see that day's or week's open, high, low and close.
 - **Alerts, name or remove:** tap the stock.
-- **Sort:** on your phone, use the menu at the top right (My order, A–Z, Today, 5 days and so on). On a computer, tap a column heading. Tap it again to reverse the order, and a third time to go back to your own order.
+- **Trend label (start page):** each stock shows Uptrend, Downtrend, Sideways, "Uptrend, weakening" or "Downtrend, easing," based on the last 3 months (63 trading days):
+  - **3 mo:** the move along the best-fit line through the daily closes, as a % of the starting price.
+  - **Score:** that move divided by the stock's normal random range (daily volatility over the past year × √63 × 1.1).
+  - **R²:** how steadily the price followed the line (0 to 1).
+  - **50-day avg:** whether today's price is above or below its 50-day average, and whether today's 50-day average is higher (↑) or lower (↓) than the 50-day average 10 trading days ago.
+  - It's an Uptrend or Downtrend when the score is at least 1.0 *and* R² is at least 0.5, otherwise Sideways. If the 50-day check doesn't agree with the direction, it's "weakening" or "easing."
+  - Sort by **Trend score** in the menu at the top right. The historical returns are still on the detail screen's period boxes.
+- **Sort:** on your phone, use the menu at the top right (My order, A–Z, Today, Trend score). On a computer, tap a column heading. Tap it again to reverse the order, and a third time to go back to your own order.
 - **Refresh:** tap ↻ any time. The free plan allows 8 requests a minute, so loading all 17 tickers takes about 2 minutes.
 - **Automatic refresh:** while the app is open, it refreshes every 15 minutes on weekdays during US market hours (8:30 AM–4:00 PM Central, including 30 minutes after the close for closing prices). The top of the screen shows when prices were last updated and when the next refresh is due. You can change it to 30 minutes, every hour or off in Settings ⚙. Market holidays aren't skipped.
 

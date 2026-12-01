@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { kv, fetchSeries, computeReturns, evaluateAlert, isTriggered } = self.SW;
+  const { kv, fetchSeries, computeReturns, computeTrend, evaluateAlert, isTriggered } = self.SW;
 
   const DEFAULT_SYMBOLS = [
     'ARM', 'GOOG', 'META', 'MSFT', 'MU', 'NVDA', 'RIVN', 'TSLA',
@@ -252,11 +252,36 @@
       + (up ? '' : '') + '</span><span>Range ' + fmtPrice(t.h - t.l) + '</span></div>';
   }
 
+  // ---------- Trend display ----------
+  const fmtNum = (n, d) => n == null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
+  function avgText(t) {
+    return (t.aboveAvg ? 'Above' : 'Below') + ' 50-day avg ' + (t.avgRising ? '↑' : '↓');
+  }
+  function trendBlock(t) {
+    if (!t) return '<div class="trend"><span class="tpill side">Not enough history</span></div>';
+    return '<div class="trend">'
+      + '<div class="trow"><span class="tpill ' + t.kind + '">' + t.label + '</span>'
+      + '<span class="tmove num">3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b></span></div>'
+      + '<div class="tdetail num">Score ' + fmtNum(t.score, 1) + ' · R² ' + t.r2.toFixed(2) + ' · ' + avgText(t) + '</div>'
+      + '</div>';
+  }
+  function trendCells(t) {
+    if (!t) return '<td style="text-align:left"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td>';
+    return '<td style="text-align:left"><span class="tpill ' + t.kind + '">' + t.label + '</span></td>'
+      + '<td class="num ' + dirClass(t.move) + '">' + pctText(t.move) + '</td>'
+      + '<td class="num">' + fmtNum(t.score, 1) + '</td>'
+      + '<td class="num">' + t.r2.toFixed(2) + '</td>'
+      + '<td style="text-align:left">' + avgText(t) + '</td>';
+  }
+
   // ---------- Rendering ----------
   function sortedRows() {
     let rows = state.symbols.map(sym => {
       const c = state.cache[sym];
-      return Object.assign({ sym, vals: c ? c.vals : null }, (c && computeReturns(c.vals)) || {});
+      const t = c ? computeTrend(c.vals) : null;
+      return Object.assign({ sym, vals: c ? c.vals : null, trend: t,
+        tscore: t ? t.score : null, tmove: t ? t.move : null, tr2: t ? t.r2 : null },
+      (c && computeReturns(c.vals)) || {});
     });
     const { key, dir } = state.sort;
     if (key) {
@@ -279,7 +304,7 @@
 
     if (!rows.length) {
       cardsEl.innerHTML = '<li class="empty">Your watchlist is empty. Add a ticker below.</li>';
-      rowsEl.innerHTML = '<tr><td colspan="9" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
+      rowsEl.innerHTML = '<tr><td colspan="10" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
       $('alertBanner').style.display = 'none';
       return;
     }
@@ -306,19 +331,18 @@
         + ohlcRow(r.vals && r.vals[0])
         + (err && r.price == null
           ? '<div class="err">' + esc(err) + '</div>'
-          : '<div class="chips">' + ['r5d', 'r1m', 'r6m', 'rytd', 'r1y'].map(k =>
-            '<div class="chip"><b>' + RET_LABEL[k] + '</b><span class="num ' + dirClass(r[k]) + '">' + pctText(r[k]) + '</span></div>').join('') + '</div>')
+          : trendBlock(r.trend))
         + '</li>');
 
       // Table row (PC)
       trs.push('<tr data-sym="' + esc(r.sym) + '"' + (hit ? ' class="triggered"' : '') + '>'
         + '<td><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + name + '</div></td>'
         + (err && r.price == null
-          ? '<td colspan="8" class="err" style="text-align:left">' + esc(err) + '</td>'
+          ? '<td colspan="9" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
             + '<td class="sparkcell" title="' + esc(ohlcTitle(r.vals && r.vals[0])) + '">' + sparkline(r.vals, 22) + '</td>'
-            + RET_KEYS.map(k => '<td class="ret"><span class="' + dirClass(r[k]) + '" style="' + heat(k, r[k]) + '">'
-              + pctText(r[k]) + '</span></td>').join(''))
+            + '<td class="ret"><span class="' + dirClass(r.r1d) + '" style="' + heat('r1d', r.r1d) + '">' + pctText(r.r1d) + '</span></td>'
+            + trendCells(r.trend))
         + '</tr>');
     }
     cardsEl.innerHTML = cards.join('');

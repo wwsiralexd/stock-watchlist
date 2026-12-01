@@ -96,6 +96,65 @@
     };
   }
 
+  // ---------- Trend ----------
+  // Settings agreed for the trend label.
+  const TREND = {
+    days: 63,            // 3 months of trading days
+    volDays: 250,        // past year of daily moves for the stock's normal volatility
+    slopeFactor: 1.1,    // a best-fit line's change varies ~10% more than an endpoint change
+    minScore: 1.0,       // the move must be at least this many "random ranges"
+    minR2: 0.5,          // and the path at least this steady
+    avgDays: 50,         // 50-day average
+    avgLookback: 10,     // compared with the 50-day average 10 trading days ago
+  };
+
+  // vals: daily bars, newest first. Returns null if there isn't enough history.
+  function computeTrend(vals) {
+    const T = TREND;
+    if (!vals || vals.length < Math.max(T.days + 1, T.avgDays + T.avgLookback)) return null;
+
+    // 1. Daily volatility: standard deviation of daily log changes over the past year.
+    const nVol = Math.min(T.volDays, vals.length - 1);
+    const rets = [];
+    for (let i = 0; i < nVol; i++) rets.push(Math.log(vals[i].c / vals[i + 1].c));
+    const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+    const vol = Math.sqrt(rets.reduce((a, r) => a + (r - mean) * (r - mean), 0) / (rets.length - 1));
+
+    // 2. Best-fit line through the log of the last 64 closes (63 daily steps), oldest first.
+    const ys = vals.slice(0, T.days + 1).reverse().map(v => Math.log(v.c));
+    const n = ys.length;
+    const xm = (n - 1) / 2, ym = ys.reduce((a, b) => a + b, 0) / n;
+    let sxy = 0, sxx = 0, syy = 0;
+    ys.forEach((y, x) => { sxy += (x - xm) * (y - ym); sxx += (x - xm) * (x - xm); syy += (y - ym) * (y - ym); });
+    const slope = sxy / sxx;                                  // log change per day
+    const r2 = syy > 0 ? (sxy * sxy) / (sxx * syy) : 0;
+
+    // 3. Trend move along the line, the random range, and the score.
+    const lineChange = slope * T.days;                        // in log terms
+    const move = (Math.exp(lineChange) - 1) * 100;            // % of the starting price
+    const randomRange = vol * Math.sqrt(T.days) * T.slopeFactor;
+    const score = randomRange > 0 ? lineChange / randomRange : 0;
+
+    // 4. 50-day check: price vs. today's 50-day average, and today's average vs. 10 trading days ago.
+    const avg = (from) => vals.slice(from, from + T.avgDays).reduce((a, v) => a + v.c, 0) / T.avgDays;
+    const avgNow = avg(0), avgThen = avg(T.avgLookback);
+    const aboveAvg = vals[0].c > avgNow;
+    const avgRising = avgNow > avgThen;
+
+    // 5. Label.
+    const strong = Math.abs(score) >= T.minScore && r2 >= T.minR2;
+    let label = 'Sideways', kind = 'side';
+    if (strong && score > 0) {
+      if (aboveAvg && avgRising) { label = 'Uptrend'; kind = 'up'; }
+      else { label = 'Uptrend, weakening'; kind = 'warn'; }
+    } else if (strong && score < 0) {
+      if (!aboveAvg && !avgRising) { label = 'Downtrend'; kind = 'down'; }
+      else { label = 'Downtrend, easing'; kind = 'warn'; }
+    }
+    return { label, kind, move, score, r2, vol: vol * 100, randomRange: (Math.exp(randomRange) - 1) * 100,
+      avgNow, avgThen, aboveAvg, avgRising };
+  }
+
   // ---------- Alerts ----------
   // alerts: { SYM: { above: number|null, below: number|null, firedAbove: bool, firedBelow: bool } }
   // Fires once when the price crosses a level; re-arms when it moves back.
@@ -130,5 +189,5 @@
     return (a.above != null && price >= a.above) || (a.below != null && price <= a.below);
   }
 
-  g.SW = { kv, fetchSeries, computeReturns, monthsBack, evaluateAlert, isTriggered };
+  g.SW = { kv, fetchSeries, computeReturns, computeTrend, TREND, monthsBack, evaluateAlert, isTriggered };
 })(typeof self !== 'undefined' ? self : globalThis);
