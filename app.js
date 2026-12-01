@@ -253,9 +253,15 @@
   }
 
   // ---------- Trend display ----------
+  const HINT = {
+    move: '3-Mo Move: change along the best-fit line through the daily closes over the last 63 trading days (about 3 months), as a % of the starting price',
+    score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 1.0 (up) or at most −1.0 (down)',
+    r2: 'R²: how steadily the daily closes followed the best-fit line, from 0 to 1. Trend if at least 0.5',
+    avg: '50-Day Average: today\'s price vs. today\'s 50-D Avg (the average of the last 50 trading days\' closes)',
+  };
   const fmtNum = (n, d) => n == null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
   function avgText(t) {
-    return 'Price ' + (t.aboveAvg ? 'Above' : 'Below') + ' 50-D Avg'
+    return '<span title="' + esc(HINT.avg) + '">Price ' + (t.aboveAvg ? 'Above' : 'Below') + ' 50-D Avg</span>'
       + '<span class="avgarrow" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 50-D Avg 10 trading days ago">'
       + (t.avgRising ? '↑' : '↓') + '</span>';
   }
@@ -270,9 +276,9 @@
   function trendCells(t) {
     if (!t) return '<td style="text-align:left"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td>';
     return '<td style="text-align:left"><span class="tpill ' + t.kind + '">' + t.label + '</span></td>'
-      + '<td class="num ' + dirClass(t.move) + '">' + pctText(t.move) + '</td>'
-      + '<td class="num">' + fmtNum(t.score, 1) + '</td>'
-      + '<td class="num">' + t.r2.toFixed(2) + '</td>'
+      + '<td class="num ' + dirClass(t.move) + '" title="' + esc(HINT.move) + '">' + pctText(t.move) + '</td>'
+      + '<td class="num" title="' + esc(HINT.score) + '">' + fmtNum(t.score, 1) + '</td>'
+      + '<td class="num" title="' + esc(HINT.r2) + '">' + t.r2.toFixed(2) + '</td>'
       + '<td style="text-align:left">' + avgText(t) + '</td>';
   }
 
@@ -673,6 +679,13 @@
   });
 
   $('refreshBtn').addEventListener('click', () => refresh(true));
+
+  // Hover hints on the trend column headings (PC table).
+  [['tmove', HINT.move], ['tr2', HINT.r2]].forEach(([k, h]) => {
+    const th = document.querySelector('th[data-key="' + k + '"]'); if (th) th.title = h;
+  });
+  document.querySelectorAll('th[data-key="tscore"]').forEach(th => { if (th.textContent.trim() === 'Score') th.title = HINT.score; });
+  const avgTh = document.querySelector('th.nosort:last-child'); if (avgTh) avgTh.title = HINT.avg;
 
   // Keep the table's column headings pinned just under the page header.
   function setHeaderHeight() {
