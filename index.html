@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stock Watchlist</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --line: #334155; --text: #e2e8f0;
+    --muted: #94a3b8; --up: #22c55e; --down: #f87171; --accent: #38bdf8; --warn: #fbbf24;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f8fafc; --panel: #ffffff; --line: #e2e8f0; --text: #0f172a;
+            --muted: #64748b; --up: #15803d; --down: #dc2626; --accent: #0284c7; --warn: #b45309; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 3; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 14px 8px; border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; gap: 8px; }
+  h1 { font-size: 19px; margin: 0; flex: 1; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--down); }
+  button:disabled { opacity: .5; }
+  .icon-btn { padding: 7px 10px; line-height: 1; }
+  #status { color: var(--muted); font-size: 13px; margin-top: 4px; min-height: 18px; }
+  #alertBanner { display: none; margin: 10px 14px 0; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--warn); color: var(--warn); font-size: 14px; }
+  .wrap { overflow-x: auto; margin: 10px 0; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%;
+    font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  th, td { padding: 11px 3px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td:last-child, th:last-child { padding-right: 8px; }
+  td:first-child { padding-top: 7px; padding-bottom: 7px; }
+  .sub { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .pcol { display: none; }
+  @media (min-width: 560px) {
+    table { font-size: 15px; } th, td { padding: 11px 9px; }
+    td:first-child { padding-top: 11px; padding-bottom: 11px; }
+    .pcol { display: table-cell; } .sub { display: none; }
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: .03em; cursor: pointer; user-select: none; }
+  th.sorted { color: var(--accent); }
+  th:first-child, td:first-child { position: sticky; left: 0; text-align: left; background: var(--bg);
+    z-index: 1; padding-left: 8px; }
+  tbody tr { cursor: pointer; }
+  tbody tr:active td { background: var(--panel); }
+  .sym { font-weight: 700; }
+  .bell { color: var(--warn); font-size: 10px; margin-left: 2px; }
+  tr.triggered td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+  .up { color: var(--up); } .down { color: var(--down); } .na { color: var(--muted); }
+  .err { color: var(--down); font-size: 12px; text-align: left; }
+  .add { display: flex; gap: 8px; padding: 4px 14px 24px; }
+  input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 10px; width: 100%; }
+  .note { color: var(--muted); font-size: 12px; padding: 0 14px calc(env(safe-area-inset-bottom) + 20px); }
+  dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text);
+    width: min(92vw, 420px); padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  dialog h2 { margin: 0 0 4px; font-size: 18px; }
+  dialog label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .row .spacer { flex: 1; }
+  .muted { color: var(--muted); font-size: 13px; }
+  a { color: var(--accent); }
+  .empty { padding: 30px 14px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Watchlist</h1>
+    <button id="refreshBtn" class="icon-btn" title="Refresh" aria-label="Refresh">↻</button>
+    <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+  </div>
+  <div id="status"></div>
+</header>
+
+<div id="alertBanner"></div>
+
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th data-key="sym">Symbol</th>
+        <th data-key="price" class="pcol">Price</th>
+        <th data-key="r1d">1D</th>
+        <th data-key="r5d">5D</th>
+        <th data-key="r1m">1M</th>
+        <th data-key="r6m">6M</th>
+        <th data-key="rytd">YTD</th>
+        <th data-key="r1y">1Y</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<form class="add" id="addForm">
+  <input id="addInput" placeholder="Add a ticker, e.g. AAPL" autocapitalize="characters" autocomplete="off">
+  <button class="primary" type="submit">Add</button>
+</form>
+
+<p class="note">Prices are end-of-day or delayed, from Twelve Data. Tap a row to set alerts or remove it.
+Tap a column heading to sort.</p>
+
+<!-- Stock details / alerts -->
+<dialog id="symDialog">
+  <form method="dialog" id="symForm">
+    <h2 id="symTitle"></h2>
+    <div class="muted" id="symInfo"></div>
+    <label for="alertAbove">Alert me when the price rises to or above ($)</label>
+    <input id="alertAbove" type="number" step="0.01" min="0" inputmode="decimal" placeholder="No alert">
+    <label for="alertBelow">Alert me when the price falls to or below ($)</label>
+    <input id="alertBelow" type="number" step="0.01" min="0" inputmode="decimal" placeholder="No alert">
+    <div class="row">
+      <button type="button" class="danger" id="removeBtn">Remove</button>
+      <span class="spacer"></span>
+      <button value="cancel">Cancel</button>
+      <button class="primary" value="save" id="saveAlertBtn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings -->
+<dialog id="settingsDialog">
+  <form method="dialog" id="settingsForm">
+    <h2>Settings</h2>
+    <label for="apiKey">Twelve Data API key</label>
+    <input id="apiKey" autocomplete="off" spellcheck="false" placeholder="Paste your key">
+    <p class="muted">Get a free key at <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">twelvedata.com</a>.
+      It's saved only on this device.</p>
+    <label>Notifications</label>
+    <button type="button" id="notifyBtn">Turn on notifications</button>
+    <p class="muted" id="notifyInfo"></p>
+    <div class="row">
+      <button value="cancel">Cancel</button>
+      <button class="primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="common.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
