@@ -20,7 +20,7 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 
 ## Using it
 - **Add a ticker:** type it in the box below the list.
-- **Today's candle:** each card shows today's candle next to the 1-month line (the dashed line is the previous close), with the day's open, high, low and close (O/H/L/C) underneath.
+- **Today's candle:** each card shows today's candle next to the 1-month line (the dashed line is the previous close), with the day's open, high, low and close (O/H/L/C) underneath. The candle is drawn on its own scale (today's range and yesterday's close), so its size isn't comparable to the line. On a computer, hover over the line for the month's start and end closes, % change, low and high, or over the candle for today's prices.
 - **Charts:** tap a stock, then tap a period box (1D, 5D, 1M, 6M, YTD, 1Y) to chart that period. Switch between **Line** and **Candles** at the top right. 1D shows today's candle with its prices labeled. Long periods use weekly candles. Tap or drag on a chart to see that day's or week's open, high, low and close.
 - **Alerts, name or remove:** tap the stock.
 - **Trend label (start page):** each stock shows Strong uptrend, Uptrend, Strong downtrend, Downtrend, Sideways, "Uptrend, weakening" or "Downtrend, easing," based on the last 3 months (63 trading days):

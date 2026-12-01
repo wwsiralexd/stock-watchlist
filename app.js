@@ -61,7 +61,12 @@
     const y = v => P + (1 - (v - lo) / span) * (H - 2 * P);
     const line = past.map((v, i) => ((i / (past.length - 1)) * W).toFixed(1) + ',' + y(v.c).toFixed(1)).join(' ');
     const color = today.c >= past[0].c ? 'var(--up)' : 'var(--down)';
-    let html = '<div class="spark"><svg class="sl" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
+    const closes = past.map(v => v.c);
+    const md = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const lineHint = '1-Mo: ' + md(past[0].d) + ' close ' + fmtPrice(past[0].c) + ' → ' + md(today.d) + ' close ' + fmtPrice(today.c)
+      + ' (' + pctText((today.c / past[0].c - 1) * 100) + ') · Low ' + fmtPrice(Math.min(...closes)) + ' · High ' + fmtPrice(Math.max(...closes));
+    let html = '<div class="spark"><svg class="sl" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">'
+      + '<title>' + esc(lineHint) + '</title>'
       + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="' + color + '" opacity=".12"/>'
       + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.8" '
       + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
@@ -72,7 +77,10 @@
       const cy = v => P + (1 - (v - clo) / cspan) * (H - 2 * P);
       const cc = today.c >= today.o ? 'var(--up)' : 'var(--down)';
       const top = Math.min(cy(today.o), cy(today.c)), bot = Math.max(cy(today.o), cy(today.c));
-      html += '<svg class="sc" viewBox="0 0 18 ' + H + '" aria-hidden="true">'
+      const candleHint = 'Today (' + md(today.d) + '): open ' + fmtPrice(today.o) + ' · high ' + fmtPrice(today.h)
+        + ' · low ' + fmtPrice(today.l) + ' · close ' + fmtPrice(today.c) + (vals[1] ? ' · yesterday\'s close ' + fmtPrice(vals[1].c) : '');
+      html += '<svg class="sc" viewBox="0 0 18 ' + H + '"><title>' + esc(candleHint) + '</title>'
+        + '<rect x="0" y="0" width="18" height="' + H + '" fill="transparent"/>'
         + '<line x1="0" x2="18" y1="' + cy(pc).toFixed(1) + '" y2="' + cy(pc).toFixed(1)
         + '" stroke="var(--muted)" stroke-dasharray="2 2" opacity=".6"/>'
         + '<line x1="9" x2="9" y1="' + cy(today.h).toFixed(1) + '" y2="' + cy(today.l).toFixed(1) + '" stroke="' + cc + '" stroke-width="1.5"/>'
@@ -254,6 +262,7 @@
 
   // ---------- Trend display ----------
   const HINT = {
+    chart: "1-Mo Chart: closing prices over the last month (about 22 trading days). At the right, today's candle on its own scale, with the dashed line at yesterday's close. Its size isn't comparable to the line.",
     trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 1.0 (or at most −1.0) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
     move: "3-Mo Move: change along the best-fit line over the last 63 trading days (about 3 months): the line's end value vs. its start value",
     score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 1.0 (up) or at most −1.0 (down); Strong if at least 2.0 or at most −2.0',
@@ -358,7 +367,7 @@
         + (err && r.price == null
           ? '<td colspan="9" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
-            + '<td class="sparkcell" title="' + esc(ohlcTitle(r.vals && r.vals[0])) + '">' + sparkline(r.vals, 22) + '</td>'
+            + '<td class="sparkcell">' + sparkline(r.vals, 22) + '</td>'
             + '<td class="ret"><span class="' + dirClass(r.r1d) + '" style="' + heat('r1d', r.r1d) + '">' + pctText(r.r1d) + '</span></td>'
             + trendCells(r.trend))
         + '</tr>');
@@ -704,6 +713,7 @@
     th.addEventListener('mouseleave', () => tip.classList.remove('show'));
     window.addEventListener('scroll', () => tip.classList.remove('show'), { passive: true });
   });
+  const chartTh = document.querySelector('th[data-key="spark"]'); if (chartTh) chartTh.title = HINT.chart;
   [['tmove', HINT.move], ['tr2', HINT.r2]].forEach(([k, h]) => {
     const th = document.querySelector('th[data-key="' + k + '"]'); if (th) th.title = h;
   });

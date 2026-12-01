@@ -59,7 +59,7 @@
   .sym { font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
   .bell { font-size: 11px; margin-left: 4px; vertical-align: 2px; }
   .name { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .spark { width: 100%; height: 34px; display: flex; gap: 6px; align-items: stretch; }
+  .spark { width: 100%; height: 34px; display: flex; gap: 14px; align-items: stretch; }
   .spark .sl { flex: 1; min-width: 0; height: 34px; }
   .spark .sc { width: 18px; height: 34px; flex: none; }
   .px { text-align: right; }
@@ -111,8 +111,8 @@
   th:first-child, td:first-child { text-align: left; padding-left: 18px; }
   td .name { max-width: 220px; }
   td.ret span { display: inline-block; min-width: 66px; padding: 3px 8px; border-radius: 8px; font-weight: 600; }
-  td.sparkcell { width: 130px; }
-  td.sparkcell .spark { width: 124px; }
+  td.sparkcell { width: 140px; }
+  td.sparkcell .spark { width: 134px; }
   tr.triggered td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
   @media (min-width: 720px) {
     #cards { display: none; }
@@ -192,7 +192,7 @@
       <tr>
         <th data-key="sym">Symbol</th>
         <th data-key="price">Price</th>
-        <th data-key="spark" class="nosort">1 month</th>
+        <th data-key="spark" class="nosort">1-Mo Chart</th>
         <th data-key="r1d">Today</th>
         <th data-key="tscore" style="text-align:left">Trend</th>
         <th data-key="tmove">3-Mo Move</th>
