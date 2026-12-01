@@ -254,6 +254,7 @@
 
   // ---------- Trend display ----------
   const HINT = {
+    trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 1.0 (or at most −1.0) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
     move: "3-Mo Move: change along the best-fit line over the last 63 trading days (about 3 months): the line's end value vs. its start value",
     score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 1.0 (up) or at most −1.0 (down); Strong if at least 2.0 or at most −2.0',
     r2: 'R²: how steadily the daily closes followed the best-fit line, from 0 to 1. Trend if at least 0.5; Strong if at least 0.7',
@@ -273,9 +274,18 @@
       + '<div class="tdetail num">Score ' + fmtNum(t.score, 1) + ' · R² ' + t.r2.toFixed(2) + ' · ' + avgText(t) + '</div>'
       + '</div>';
   }
+  const LABEL_HINT = {
+    'Strong uptrend': 'Strong uptrend: Score at least 2.0, R² at least 0.7, price above a rising 50-D Avg',
+    'Uptrend': 'Uptrend: Score at least 1.0, R² at least 0.5, price above a rising 50-D Avg',
+    'Uptrend, weakening': 'Uptrend, weakening: Score at least 1.0 and R² at least 0.5, but the price is below its 50-D Avg or the 50-D Avg isn\'t rising',
+    'Strong downtrend': 'Strong downtrend: Score at most −2.0, R² at least 0.7, price below a falling 50-D Avg',
+    'Downtrend': 'Downtrend: Score at most −1.0, R² at least 0.5, price below a falling 50-D Avg',
+    'Downtrend, easing': 'Downtrend, easing: Score at most −1.0 and R² at least 0.5, but the price is above its 50-D Avg or the 50-D Avg isn\'t falling',
+    'Sideways': 'Sideways: Score between −1.0 and 1.0, or R² below 0.5, so no clear trend',
+  };
   function trendCells(t) {
-    if (!t) return '<td style="text-align:left"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td>';
-    return '<td style="text-align:left"><span class="tpill ' + t.kind + '">' + t.label + '</span></td>'
+    if (!t) return '<td style="text-align:left" title="Fewer than about 64 trading days of prices"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td>';
+    return '<td style="text-align:left" title="' + esc(LABEL_HINT[t.label] || '') + '"><span class="tpill ' + t.kind + '">' + t.label + '</span></td>'
       + '<td class="num ' + dirClass(t.move) + '" title="' + esc(HINT.move) + '">' + pctText(t.move) + '</td>'
       + '<td class="num" title="' + esc(HINT.score) + '">' + fmtNum(t.score, 1) + '</td>'
       + '<td class="num" title="' + esc(HINT.r2) + '">' + t.r2.toFixed(2) + '</td>'
@@ -681,6 +691,7 @@
   $('refreshBtn').addEventListener('click', () => refresh(true));
 
   // Hover hints on the trend column headings (PC table).
+  document.querySelectorAll('th[data-key="tscore"]').forEach(th => { if (th.textContent.trim() === 'Trend') th.title = HINT.trend; });
   [['tmove', HINT.move], ['tr2', HINT.r2]].forEach(([k, h]) => {
     const th = document.querySelector('th[data-key="' + k + '"]'); if (th) th.title = h;
   });
