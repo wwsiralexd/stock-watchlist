@@ -672,6 +672,13 @@
 
   $('refreshBtn').addEventListener('click', () => refresh(true));
 
+  // Keep the table's column headings pinned just under the page header.
+  function setHeaderHeight() {
+    document.documentElement.style.setProperty('--hdr-h', document.querySelector('header').offsetHeight + 'px');
+  }
+  window.addEventListener('resize', setHeaderHeight);
+  setHeaderHeight();
+
   // ---------- Start ----------
   async function init() {
     if ('serviceWorker' in navigator) {
