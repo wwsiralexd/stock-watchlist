@@ -7,115 +7,183 @@
     'IBIT', 'SPMO', 'VDE', 'VGT', 'VOO',
     'FBCGX', 'FXAIX', 'PREIX', 'VFIAX',
   ];
+  const DEFAULT_NAMES = {
+    ARM: 'Arm Holdings', GOOG: 'Alphabet (Google)', META: 'Meta Platforms', MSFT: 'Microsoft',
+    MU: 'Micron Technology', NVDA: 'NVIDIA', RIVN: 'Rivian Automotive', TSLA: 'Tesla',
+    IBIT: 'iShares Bitcoin Trust', SPMO: 'Invesco S&P 500 Momentum', VDE: 'Vanguard Energy ETF',
+    VGT: 'Vanguard Info Tech ETF', VOO: 'Vanguard S&P 500 ETF', FBCGX: 'Fidelity Blue Chip Growth K6',
+    FXAIX: 'Fidelity 500 Index', PREIX: 'T. Rowe Price Equity Index 500', VFIAX: 'Vanguard 500 Index Admiral',
+    AAPL: 'Apple', AMZN: 'Amazon', GOOGL: 'Alphabet (Google)', NFLX: 'Netflix', AMD: 'AMD',
+    AVGO: 'Broadcom', QQQ: 'Invesco QQQ', SPY: 'SPDR S&P 500 ETF', VTI: 'Vanguard Total Stock Market',
+  };
   const STALE_MS = 15 * 60 * 1000;   // re-download a ticker if its data is older than this
   const PER_MINUTE = 8;              // Twelve Data free plan: 8 requests per minute
+  const RET_KEYS = ['r1d', 'r5d', 'r1m', 'r6m', 'rytd', 'r1y'];
+  const RET_LABEL = { r1d: '1D', r5d: '5D', r1m: '1M', r6m: '6M', rytd: 'YTD', r1y: '1Y' };
+  const HEAT_SCALE = { r1d: 3, r5d: 6, r1m: 10, r6m: 25, rytd: 30, r1y: 40 };  // % for full shading
 
   const state = {
-    apiKey: '',
-    symbols: [],
-    alerts: {},
-    cache: {},      // SYM -> { at: ms, vals: [...] }
-    errors: {},     // SYM -> message
-    sort: { key: null, dir: 1 },
-    loading: false,
+    apiKey: '', symbols: [], alerts: {}, names: {}, cache: {}, errors: {},
+    sort: { key: null, dir: 1 }, loading: false,
   };
 
   const $ = id => document.getElementById(id);
-  const rowsEl = $('rows');
   const statusEl = $('status');
 
   // ---------- Formatting ----------
-  function fmtPrice(n) {
+  const fmtPrice = n => n == null ? '—'
+    : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function pctText(n) {
     if (n == null) return '—';
-    return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  function fmtPct(n) {
-    if (n == null) return '<span class="na">—</span>';
-    const cls = n > 0 ? 'up' : n < 0 ? 'down' : '';
-    const sign = '';
     const digits = Math.abs(n) >= 100 ? 0 : 1;
-    return '<span class="' + cls + '">' + sign + n.toFixed(digits) + '%</span>';
+    return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(digits) + '%';
   }
+  const dirClass = n => n == null ? 'na' : n > 0 ? 'up' : n < 0 ? 'down' : 'na';
   function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-
-  // ---------- Rendering ----------
-  function rowData() {
-    return state.symbols.map(sym => {
-      const c = state.cache[sym];
-      const r = c ? computeReturns(c.vals) : null;
-      return Object.assign({ sym }, r || {});
-    });
+  const nameOf = sym => state.names[sym] != null ? state.names[sym] : (DEFAULT_NAMES[sym] || '');
+  function heat(key, n) {
+    if (n == null || n === 0) return '';
+    const a = (Math.min(Math.abs(n) / HEAT_SCALE[key], 1) * 0.28 + 0.06).toFixed(3);
+    return 'background: rgba(var(--' + (n > 0 ? 'up' : 'down') + '-rgb), ' + a + ')';
   }
 
-  function render() {
-    let rows = rowData();
+  // ---------- Charts (SVG) ----------
+  function sparkline(vals, days) {
+    if (!vals || vals.length < 2) return '<svg class="spark"></svg>';
+    const pts = vals.slice(0, days + 1).reverse().map(v => v.c);
+    const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
+    const W = 100, H = 34, P = 2;
+    const xy = pts.map((c, i) => [(i / (pts.length - 1)) * W, P + (1 - (c - min) / span) * (H - 2 * P)]);
+    const line = xy.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const color = pts[pts.length - 1] >= pts[0] ? 'var(--up)' : 'var(--down)';
+    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
+      + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="' + color + '" opacity=".12"/>'
+      + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.8" '
+      + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+  }
+
+  function bigChart(vals) {
+    if (!vals || vals.length < 2) return '<div class="muted" style="margin:16px 0">No chart data yet.</div>';
+    const yearAgo = self.SW.monthsBack(vals[0].d, 12);
+    const series = vals.filter(v => v.d >= yearAgo).reverse();
+    const cs = series.map(v => v.c);
+    const min = Math.min(...cs), max = Math.max(...cs), span = max - min || 1;
+    const W = 500, H = 170, P = 8;
+    const xy = cs.map((c, i) => [(i / (cs.length - 1)) * W, P + (1 - (c - min) / span) * (H - 2 * P)]);
+    const line = xy.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const up = cs[cs.length - 1] >= cs[0];
+    const color = up ? 'var(--up)' : 'var(--down)';
+    const gid = 'g' + Math.random().toString(36).slice(2, 8);
+    const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="1-year price chart">'
+      + '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="' + color + '" stop-opacity=".28"/>'
+      + '<stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>'
+      + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="url(#' + gid + ')"/>'
+      + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" '
+      + 'stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>'
+      + '<div class="chart-axis num"><span>' + fmtD(series[0].d) + '</span>'
+      + '<span>Low ' + fmtPrice(min) + ' · High ' + fmtPrice(max) + '</span>'
+      + '<span>' + fmtD(series[series.length - 1].d) + '</span></div>';
+  }
+
+  // ---------- Rendering ----------
+  function sortedRows() {
+    let rows = state.symbols.map(sym => {
+      const c = state.cache[sym];
+      return Object.assign({ sym, vals: c ? c.vals : null }, (c && computeReturns(c.vals)) || {});
+    });
     const { key, dir } = state.sort;
     if (key) {
       rows = rows.slice().sort((a, b) => {
+        if (key === 'sym') return a.sym.localeCompare(b.sym) * dir;
         const x = a[key], y = b[key];
-        if (key === 'sym') return x.localeCompare(y) * dir;
         if (x == null) return 1;
         if (y == null) return -1;
         return (x - y) * dir;
       });
     }
-    document.querySelectorAll('th').forEach(th => {
-      th.classList.toggle('sorted', th.dataset.key === key);
-    });
+    return rows;
+  }
+
+  function render() {
+    const rows = sortedRows();
+    const cardsEl = $('cards'), rowsEl = $('rows');
+    document.querySelectorAll('th').forEach(th => th.classList.toggle('sorted', th.dataset.key === state.sort.key));
+    $('sortSel').value = state.sort.key || '';
 
     if (!rows.length) {
-      rowsEl.innerHTML = '<tr><td colspan="8" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
+      cardsEl.innerHTML = '<li class="empty">Your watchlist is empty. Add a ticker below.</li>';
+      rowsEl.innerHTML = '<tr><td colspan="9" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
+      $('alertBanner').style.display = 'none';
       return;
     }
 
     const triggered = [];
-    rowsEl.innerHTML = rows.map(r => {
+    const cards = [], trs = [];
+    for (const r of rows) {
       const a = state.alerts[r.sym];
-      const hasAlert = a && (a.above != null || a.below != null);
+      const bell = a && (a.above != null || a.below != null) ? '<span class="bell">🔔</span>' : '';
       const hit = isTriggered(state.alerts, r.sym, r.price);
       if (hit) triggered.push(r.sym);
       const err = state.errors[r.sym];
-      const cells = err && r.price == null
-        ? '<td colspan="7" class="err">' + esc(err) + '</td>'
-        : '<td class="pcol">' + fmtPrice(r.price) + '</td>'
-          + ['r1d', 'r5d', 'r1m', 'r6m', 'rytd', 'r1y'].map(k => '<td>' + fmtPct(r[k]) + '</td>').join('');
-      return '<tr data-sym="' + esc(r.sym) + '"' + (hit ? ' class="triggered"' : '') + '>'
-        + '<td><span class="sym">' + esc(r.sym) + '</span>' + (hasAlert ? '<span class="bell">🔔</span>' : '')
-        + (r.price != null ? '<span class="sub">' + fmtPrice(r.price) + '</span>' : '') + '</td>'
-        + cells + '</tr>';
-    }).join('');
+      const name = esc(nameOf(r.sym));
+      const badgeCls = r.r1d == null ? 'flat' : r.r1d > 0 ? 'up' : r.r1d < 0 ? 'down' : 'flat';
+
+      // Card (phone)
+      cards.push('<li class="card' + (hit ? ' triggered' : '') + '" data-sym="' + esc(r.sym) + '">'
+        + '<div class="top">'
+        + '<div class="who"><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + (name || '&nbsp;') + '</div></div>'
+        + sparkline(r.vals, 22)
+        + '<div class="px"><div class="price num">' + fmtPrice(r.price) + '</div>'
+        + '<span class="badge num ' + badgeCls + '">' + pctText(r.r1d) + '</span></div>'
+        + '</div>'
+        + (err && r.price == null
+          ? '<div class="err">' + esc(err) + '</div>'
+          : '<div class="chips">' + ['r5d', 'r1m', 'r6m', 'rytd', 'r1y'].map(k =>
+            '<div class="chip"><b>' + RET_LABEL[k] + '</b><span class="num ' + dirClass(r[k]) + '">' + pctText(r[k]) + '</span></div>').join('') + '</div>')
+        + '</li>');
+
+      // Table row (PC)
+      trs.push('<tr data-sym="' + esc(r.sym) + '"' + (hit ? ' class="triggered"' : '') + '>'
+        + '<td><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + name + '</div></td>'
+        + (err && r.price == null
+          ? '<td colspan="8" class="err" style="text-align:left">' + esc(err) + '</td>'
+          : '<td class="price">' + fmtPrice(r.price) + '</td>'
+            + '<td class="sparkcell">' + sparkline(r.vals, 22) + '</td>'
+            + RET_KEYS.map(k => '<td class="ret"><span class="' + dirClass(r[k]) + '" style="' + heat(k, r[k]) + '">'
+              + pctText(r[k]) + '</span></td>').join(''))
+        + '</tr>');
+    }
+    cardsEl.innerHTML = cards.join('');
+    rowsEl.innerHTML = trs.join('');
 
     const banner = $('alertBanner');
-    if (triggered.length) {
-      banner.style.display = 'block';
-      banner.textContent = '🔔 Alert level reached: ' + triggered.join(', ');
-    } else {
-      banner.style.display = 'none';
-    }
+    banner.style.display = triggered.length ? 'block' : 'none';
+    banner.textContent = triggered.length ? '🔔 Alert level reached: ' + triggered.join(', ') : '';
   }
 
   function setStatus(text) { statusEl.textContent = text; }
 
   function lastUpdatedText() {
     const times = state.symbols.map(s => state.cache[s] && state.cache[s].at).filter(Boolean);
-    if (!times.length) return state.apiKey ? '' : 'Add your Twelve Data API key in Settings ⚙ to load prices.';
+    if (!times.length) return state.apiKey ? '' : 'Add your Twelve Data API key in Settings ⚙';
     const t = new Date(Math.min(...times));
     return 'Updated ' + t.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
 
   // ---------- Downloading ----------
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const recent = []; // timestamps of recent requests, for the per-minute limit
+  const recent = [];
 
   async function throttle() {
     for (;;) {
       const now = Date.now();
       while (recent.length && now - recent[0] > 61000) recent.shift();
       if (recent.length < PER_MINUTE) { recent.push(now); return; }
-      const wait = 61000 - (now - recent[0]);
-      await sleep(Math.max(wait, 500));
+      await sleep(Math.max(61000 - (now - recent[0]), 500));
     }
   }
 
@@ -123,18 +191,17 @@
     for (let attempt = 0; attempt < 2; attempt++) {
       await throttle();
       try {
-        const vals = await fetchSeries(sym, state.apiKey, 300);
-        state.cache[sym] = { at: Date.now(), vals };
+        state.cache[sym] = { at: Date.now(), vals: await fetchSeries(sym, state.apiKey, 300) };
         delete state.errors[sym];
         return;
       } catch (e) {
-        if (e.code === 429 && attempt === 0) {        // over the limit: wait a minute and retry once
+        if (e.code === 429 && attempt === 0) {
           setStatus('Waiting for the free plan\'s per-minute limit…');
           await sleep(61000);
           continue;
         }
-        state.errors[sym] = e.code === 401 ? 'API key not accepted — check Settings'
-          : (e.message || 'Could not load').slice(0, 120);
+        state.errors[sym] = e.code === 401 ? 'API key not accepted — check Settings ⚙'
+          : (e.message || 'Could not load').replace(/\*\*/g, '').slice(0, 120);
         return;
       }
     }
@@ -148,10 +215,12 @@
 
     state.loading = true;
     $('refreshBtn').disabled = true;
+    $('refreshIcon').classList.add('spin');
     let done = 0;
     for (const sym of todo) {
-      const eta = todo.length - done > PER_MINUTE ? ' (about ' + Math.ceil((todo.length - done) / PER_MINUTE) + ' min)' : '';
-      setStatus('Loading ' + (done + 1) + ' of ' + todo.length + '…' + eta);
+      const left = todo.length - done;
+      const eta = left > PER_MINUTE ? ' · about ' + Math.ceil(left / PER_MINUTE) + ' min' : '';
+      setStatus('Loading ' + (done + 1) + ' of ' + todo.length + eta);
       await loadOne(sym);
       done++;
       render();
@@ -160,6 +229,7 @@
     await checkAlerts();
     state.loading = false;
     $('refreshBtn').disabled = false;
+    $('refreshIcon').classList.remove('spin');
     const errs = todo.filter(s => state.errors[s]);
     setStatus(lastUpdatedText() + (errs.length ? ' · No data for ' + errs.join(', ') : ''));
   }
@@ -187,30 +257,44 @@
     render();
   }
 
-  // ---------- Stock dialog ----------
+  // ---------- Detail dialog ----------
   let currentSym = null;
   function openSymbol(sym) {
     currentSym = sym;
     const c = state.cache[sym];
     const r = c ? computeReturns(c.vals) : null;
     $('symTitle').textContent = sym;
+    $('symName').textContent = nameOf(sym);
+    $('symPrice').textContent = r ? '$' + fmtPrice(r.price) : '';
+    $('symBadge').innerHTML = r ? '<span class="badge num ' + (r.r1d > 0 ? 'up' : r.r1d < 0 ? 'down' : 'flat') + '">'
+      + pctText(r.r1d) + ' today</span>' : '';
+    $('symChart').innerHTML = bigChart(c && c.vals);
+    $('symRanges').innerHTML = r ? RET_KEYS.map(k => '<div class="chip"><b>' + RET_LABEL[k] + '</b><span class="num '
+      + dirClass(r[k]) + '">' + pctText(r[k]) + '</span></div>').join('') : '';
     $('symInfo').textContent = r
-      ? '$' + fmtPrice(r.price) + ' · closing price for ' + new Date(r.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+      ? 'Closing price for ' + new Date(r.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
       : (state.errors[sym] || 'No price loaded yet');
+    $('symNameInput').value = nameOf(sym);
     const a = state.alerts[sym] || {};
     $('alertAbove').value = a.above != null ? a.above : '';
     $('alertBelow').value = a.below != null ? a.below : '';
     $('symDialog').showModal();
+    $('symDialog').scrollTop = 0;
   }
 
   $('symDialog').addEventListener('close', async () => {
     if ($('symDialog').returnValue !== 'save' || !currentSym) return;
+    const newName = $('symNameInput').value.trim();
+    if (newName !== nameOf(currentSym)) {
+      state.names[currentSym] = newName;
+      await kv.set('names', state.names);
+    }
     const num = v => (v === '' || isNaN(Number(v)) ? null : Number(v));
-    const above = num($('alertAbove').value);
-    const below = num($('alertBelow').value);
+    const above = num($('alertAbove').value), below = num($('alertBelow').value);
+    const old = state.alerts[currentSym] || {};
     if (above == null && below == null) {
       delete state.alerts[currentSym];
-    } else {
+    } else if (above !== old.above || below !== old.below) {
       state.alerts[currentSym] = { above, below, firedAbove: false, firedBelow: false };
       if ('Notification' in self && Notification.permission === 'default') setStatus('Tip: turn on notifications in Settings ⚙');
     }
@@ -229,19 +313,26 @@
     setStatus(lastUpdatedText());
   });
 
-  rowsEl.addEventListener('click', e => {
-    const tr = e.target.closest('tr[data-sym]');
-    if (tr) openSymbol(tr.dataset.sym);
-  });
+  const openFromEvent = e => {
+    const el = e.target.closest('[data-sym]');
+    if (el) openSymbol(el.dataset.sym);
+  };
+  $('cards').addEventListener('click', openFromEvent);
+  $('rows').addEventListener('click', openFromEvent);
 
   // ---------- Sorting ----------
-  document.querySelectorAll('th').forEach(th => th.addEventListener('click', () => {
+  document.querySelectorAll('th:not(.nosort)').forEach(th => th.addEventListener('click', () => {
     const key = th.dataset.key;
     if (state.sort.key !== key) state.sort = { key, dir: key === 'sym' ? 1 : -1 };
     else if ((key === 'sym' && state.sort.dir === 1) || (key !== 'sym' && state.sort.dir === -1)) state.sort.dir *= -1;
-    else state.sort = { key: null, dir: 1 };   // third tap: back to your own order
+    else state.sort = { key: null, dir: 1 };
     render();
   }));
+  $('sortSel').addEventListener('change', e => {
+    const key = e.target.value || null;
+    state.sort = { key, dir: key === 'sym' ? 1 : -1 };   // returns: best first
+    render();
+  });
 
   // ---------- Adding ----------
   $('addForm').addEventListener('submit', async e => {
@@ -314,17 +405,18 @@
       navigator.serviceWorker.register('sw.js').then(registerBackgroundCheck).catch(() => {});
     }
     state.apiKey = (await kv.get('apikey')) || '';
-    state.symbols = (await kv.get('symbols')) || DEFAULT_SYMBOLS.slice();
+    const saved = await kv.get('symbols');
+    state.symbols = saved || DEFAULT_SYMBOLS.slice();
     state.alerts = (await kv.get('alerts')) || {};
+    state.names = (await kv.get('names')) || {};
     state.cache = (await kv.get('cache')) || {};
-    if (!(await kv.get('symbols'))) await kv.set('symbols', state.symbols);
+    if (!saved) await kv.set('symbols', state.symbols);
     render();
     setStatus(lastUpdatedText());
     if (!state.apiKey) { $('settingsBtn').click(); return; }
     refresh(false);
   }
 
-  // Refresh stale prices when you come back to the app.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.apiKey) refresh(false);
   });

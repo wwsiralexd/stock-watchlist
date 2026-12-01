@@ -20,8 +20,8 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 
 ## Using it
 - **Add a ticker:** type it in the box below the list.
-- **Set an alert or remove a ticker:** tap its row.
-- **Sort:** tap a column heading. Tap it again to reverse the order, and a third time to go back to your own order.
+- **See a 1-year chart, set alerts, change the name shown, or remove a ticker:** tap the stock.
+- **Sort:** on your phone, use the menu at the top right (My order, A–Z, Today, 5 days and so on). On a computer, tap a column heading. Tap it again to reverse the order, and a third time to go back to your own order.
 - **Refresh:** tap ↻. The free plan allows 8 requests a minute, so loading all 17 tickers takes about 2 minutes. When you open the app, it only reloads tickers whose prices are more than 15 minutes old.
 
 ## How alerts work
