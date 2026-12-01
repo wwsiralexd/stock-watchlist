@@ -256,7 +256,7 @@
   const fmtNum = (n, d) => n == null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
   function avgText(t) {
     return 'Price ' + (t.aboveAvg ? 'Above' : 'Below') + ' 50-D Avg'
-      + '<span class="avgarrow" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 10 trading days ago">'
+      + '<span class="avgarrow" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 50-D Avg 10 trading days ago">'
       + (t.avgRising ? '↑' : '↓') + '</span>';
   }
   function trendBlock(t) {
