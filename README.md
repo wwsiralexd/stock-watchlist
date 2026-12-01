@@ -20,7 +20,9 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 
 ## Using it
 - **Add a ticker:** type it in the box below the list.
-- **See a 1-year chart, set alerts, change the name shown, or remove a ticker:** tap the stock.
+- **Today's candle:** each card shows today's candle next to the 1-month line (the dashed line is the previous close), with the day's open, high, low and close (O/H/L/C) underneath.
+- **Charts:** tap a stock, then tap a period box (1D, 5D, 1M, 6M, YTD, 1Y) to chart that period. Switch between **Line** and **Candles** at the top right. 1D shows today's candle with its prices labeled. Long periods use weekly candles. Tap or drag on a chart to see that day's or week's open, high, low and close.
+- **Alerts, name or remove:** tap the stock.
 - **Sort:** on your phone, use the menu at the top right (My order, A–Z, Today, 5 days and so on). On a computer, tap a column heading. Tap it again to reverse the order, and a third time to go back to your own order.
 - **Refresh:** tap ↻ any time. The free plan allows 8 requests a minute, so loading all 17 tickers takes about 2 minutes.
 - **Automatic refresh:** while the app is open, it refreshes every 15 minutes on weekdays during US market hours (8:30 AM–4:00 PM Central, including 30 minutes after the close for closing prices). The top of the screen shows when prices were last updated and when the next refresh is due. You can change it to 30 minutes, every hour or off in Settings ⚙. Market holidays aren't skipped.

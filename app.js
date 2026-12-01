@@ -23,7 +23,7 @@
 
   const state = {
     apiKey: '', symbols: [], alerts: {}, names: {}, cache: {}, errors: {},
-    sort: { key: null, dir: 1 }, loading: false, interval: 15, nextAt: null,
+    sort: { key: null, dir: 1 }, loading: false, interval: 15, nextAt: null, chartMode: 'candle', range: '1m',
   };
 
   const $ = id => document.getElementById(id);
@@ -49,43 +49,210 @@
   }
 
   // ---------- Charts (SVG) ----------
+  // Mini chart for cards: the last month as a line, then today's candle in its own slot.
+  // The candle is scaled to today's range and the previous close, so its shape is always readable;
+  // the O/H/L/C row and the badge show how big the move was.
   function sparkline(vals, days) {
     if (!vals || vals.length < 2) return '<svg class="spark"></svg>';
-    const pts = vals.slice(0, days + 1).reverse().map(v => v.c);
-    const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
+    const today = vals[0];
+    const hasCandle = today.o != null;
+    const past = vals.slice(0, days + 1).reverse();   // oldest → newest, through today
     const W = 100, H = 34, P = 2;
-    const xy = pts.map((c, i) => [(i / (pts.length - 1)) * W, P + (1 - (c - min) / span) * (H - 2 * P)]);
+    const lineW = hasCandle ? 74 : W;
+    const lo = Math.min(...past.map(v => v.c)), hi = Math.max(...past.map(v => v.c)), span = hi - lo || 1;
+    const y = v => P + (1 - (v - lo) / span) * (H - 2 * P);
+    const xy = past.map((v, i) => [(i / (past.length - 1)) * lineW, y(v.c)]);
     const line = xy.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-    const color = pts[pts.length - 1] >= pts[0] ? 'var(--up)' : 'var(--down)';
-    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
-      + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="' + color + '" opacity=".12"/>'
+    const color = today.c >= past[0].c ? 'var(--up)' : 'var(--down)';
+    let svg = '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
+      + '<polygon points="0,' + H + ' ' + line + ' ' + lineW + ',' + H + '" fill="' + color + '" opacity=".12"/>'
       + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.8" '
-      + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+      + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+    if (hasCandle) {
+      const pc = vals[1] ? vals[1].c : today.o;
+      const clo = Math.min(today.l, pc), chi = Math.max(today.h, pc), cspan = chi - clo || 1;
+      const cy = v => P + (1 - (v - clo) / cspan) * (H - 2 * P);
+      const cc = today.c >= today.o ? 'var(--up)' : 'var(--down)';
+      const cx = 91, top = Math.min(cy(today.o), cy(today.c)), bot = Math.max(cy(today.o), cy(today.c));
+      svg += '<line x1="80" x2="100" y1="' + cy(pc).toFixed(1) + '" y2="' + cy(pc).toFixed(1)
+        + '" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2" opacity=".6" vector-effect="non-scaling-stroke"/>'
+        + '<line x1="' + cx + '" x2="' + cx + '" y1="' + cy(today.h).toFixed(1) + '" y2="' + cy(today.l).toFixed(1)
+        + '" stroke="' + cc + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'
+        + '<rect x="' + (cx - 5) + '" y="' + top.toFixed(1) + '" width="10" height="' + Math.max(bot - top, 1.5).toFixed(1)
+        + '" fill="' + cc + '" rx=".8"/>';
+    }
+    return svg + '</svg>';
   }
 
-  function bigChart(vals) {
-    if (!vals || vals.length < 2) return '<div class="muted" style="margin:16px 0">No chart data yet.</div>';
-    const yearAgo = self.SW.monthsBack(vals[0].d, 12);
-    const series = vals.filter(v => v.d >= yearAgo).reverse();
-    const cs = series.map(v => v.c);
-    const min = Math.min(...cs), max = Math.max(...cs), span = max - min || 1;
-    const W = 500, H = 170, P = 8;
-    const xy = cs.map((c, i) => [(i / (cs.length - 1)) * W, P + (1 - (c - min) / span) * (H - 2 * P)]);
-    const line = xy.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-    const up = cs[cs.length - 1] >= cs[0];
-    const color = up ? 'var(--up)' : 'var(--down)';
-    const gid = 'g' + Math.random().toString(36).slice(2, 8);
-    const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="1-year price chart">'
-      + '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">'
-      + '<stop offset="0" stop-color="' + color + '" stop-opacity=".28"/>'
-      + '<stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>'
-      + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="url(#' + gid + ')"/>'
-      + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" '
-      + 'stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>'
-      + '<div class="chart-axis num"><span>' + fmtD(series[0].d) + '</span>'
-      + '<span>Low ' + fmtPrice(min) + ' · High ' + fmtPrice(max) + '</span>'
-      + '<span>' + fmtD(series[series.length - 1].d) + '</span></div>';
+  function ohlcRow(v) {
+    if (!v || v.o == null) return '';
+    return '<div class="ohlc num">' + [['O', v.o], ['H', v.h], ['L', v.l], ['C', v.c]]
+      .map(p => '<span><b>' + p[0] + '</b> ' + fmtPrice(p[1]) + '</span>').join('') + '</div>';
+  }
+  const ohlcTitle = v => (v && v.o != null)
+    ? 'Today: open ' + fmtPrice(v.o) + ', high ' + fmtPrice(v.h) + ', low ' + fmtPrice(v.l) + ', close ' + fmtPrice(v.c) : '';
+
+  // ---------- Detail chart ----------
+  const RANGE_OF = { r1d: '1d', r5d: '5d', r1m: '1m', r6m: '6m', rytd: 'ytd', r1y: '1y' };
+
+  // Combine daily bars (oldest → newest) into weekly bars, Monday to Friday.
+  function toWeekly(bars) {
+    const out = [];
+    let key = null, cur = null;
+    for (const b of bars) {
+      const dt = new Date(b.d + 'T12:00:00Z');
+      const monday = new Date(dt.getTime() - ((dt.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+      if (monday !== key) {
+        key = monday;
+        cur = { d: b.d, o: b.o, h: b.h, l: b.l, c: b.c, week: true };
+        out.push(cur);
+      } else {
+        cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c;
+      }
+    }
+    return out;
+  }
+
+  function dailyForRange(vals, range) {
+    if (range === '5d') return vals.slice(0, 5).reverse();
+    const last = vals[0].d;
+    const from = range === '1m' ? self.SW.monthsBack(last, 1)
+      : range === '6m' ? self.SW.monthsBack(last, 6)
+      : range === 'ytd' ? last.slice(0, 4) + '-01-01'
+      : self.SW.monthsBack(last, 12);
+    return vals.filter(v => v.d >= from).reverse();
+  }
+
+  const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+  function showReadout(b) {
+    if (!b) { $('symReadout').innerHTML = ''; return; }
+    const md = new Date(b.d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const label = b.week ? 'Week of ' + md : fmtDay(b.d);
+    const parts = b.o != null ? [['O', b.o], ['H', b.h], ['L', b.l], ['C', b.c]] : [['Close', b.c]];
+    $('symReadout').innerHTML = '<div class="rd-date">' + label + '</div><div class="rd-vals">'
+      + parts.map(p => '<span><b>' + p[0] + '</b> ' + fmtPrice(p[1]) + '</span>').join('') + '</div>';
+  }
+
+  function drawChart(vals) {
+    const el = $('symChart');
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === state.chartMode));
+    $('modeSeg').classList.toggle('dim', state.range === '1d');
+    if (!vals || vals.length < 2) {
+      el.innerHTML = '<div class="muted chart-empty">No chart data yet.</div>';
+      showReadout(null);
+      return;
+    }
+    const hasOhlc = vals[0].o != null;
+    if (state.range === '1d') return drawDay(vals, el, hasOhlc);
+
+    const daily = dailyForRange(vals, state.range);
+    const candles = state.chartMode === 'candle' && hasOhlc && daily.every(b => b.o != null);
+    const bars = candles && daily.length > 70 ? toWeekly(daily) : daily;
+    const n = bars.length;
+    const W = 500, H = 180, P = 10;
+    const lo = candles ? Math.min(...bars.map(b => b.l)) : Math.min(...bars.map(b => b.c));
+    const hi = candles ? Math.max(...bars.map(b => b.h)) : Math.max(...bars.map(b => b.c));
+    const span = hi - lo || 1;
+    const y = v => P + (1 - (v - lo) / span) * (H - 2 * P);
+    const slot = W / n;
+    const xOf = i => candles ? slot * (i + 0.5) : (n > 1 ? (i / (n - 1)) * W : W / 2);
+
+    let body = '';
+    if (candles) {
+      const bw = Math.max(Math.min(slot * 0.62, 22), 1.5);
+      body = bars.map((b, i) => {
+        const c = b.c >= b.o ? 'var(--up)' : 'var(--down)';
+        const x = xOf(i), top = Math.min(y(b.o), y(b.c)), h = Math.max(Math.abs(y(b.o) - y(b.c)), 1);
+        return '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + y(b.h).toFixed(1) + '" y2="' + y(b.l).toFixed(1)
+          + '" stroke="' + c + '" stroke-width="1.2" vector-effect="non-scaling-stroke"/>'
+          + '<rect x="' + (x - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1)
+          + '" fill="' + c + '"/>';
+      }).join('');
+    } else {
+      const line = bars.map((b, i) => xOf(i).toFixed(1) + ',' + y(b.c).toFixed(1)).join(' ');
+      const color = bars[n - 1].c >= bars[0].c ? 'var(--up)' : 'var(--down)';
+      const gid = 'g' + Math.random().toString(36).slice(2, 8);
+      body = '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">'
+        + '<stop offset="0" stop-color="' + color + '" stop-opacity=".28"/>'
+        + '<stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>'
+        + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="url(#' + gid + ')"/>'
+        + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" '
+        + 'stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+    }
+    const note = state.chartMode === 'candle' && !candles ? ' · candles after next refresh' : '';
+    const longRange = state.range === '6m' || state.range === '1y' || state.range === 'ytd';
+    const fmtAxis = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined,
+      longRange ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' });
+    el.innerHTML = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="Price chart">'
+      + body + '<line id="hl" x1="0" x2="0" y1="0" y2="' + H + '" stroke="var(--muted)" stroke-dasharray="3 3" '
+      + 'vector-effect="non-scaling-stroke" visibility="hidden"/></svg>'
+      + '<div class="chart-axis num"><span>' + fmtAxis(bars[0].d) + '</span>'
+      + '<span>Low ' + fmtPrice(lo) + ' · High ' + fmtPrice(hi) + note + '</span>'
+      + '<span>' + fmtAxis(bars[n - 1].d) + '</span></div>';
+    showReadout(bars[n - 1]);
+
+    // Tap or drag on the chart to see that day's (or week's) numbers.
+    const svg = el.querySelector('svg'), hl = svg.querySelector('#hl');
+    const pick = e => {
+      const r = svg.getBoundingClientRect();
+      const fx = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 0.9999);
+      const i = candles ? Math.floor(fx * n) : Math.round(fx * (n - 1));
+      hl.setAttribute('x1', xOf(i)); hl.setAttribute('x2', xOf(i)); hl.setAttribute('visibility', 'visible');
+      showReadout(bars[i]);
+    };
+    svg.addEventListener('pointerdown', e => { pick(e); });
+    svg.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') pick(e); });
+  }
+
+  // 1D: today's candle, large, with its open, high, low and close labeled.
+  function drawDay(vals, el, hasOhlc) {
+    const t = vals[0], prev = vals[1];
+    showReadout(t);
+    if (!hasOhlc) {
+      el.innerHTML = '<div class="muted chart-empty">Today\'s candle appears after the next refresh.</div>';
+      return;
+    }
+    const W = 340, H = 190, P = 16;
+    const pc = prev ? prev.c : null;
+    let lo = Math.min(t.l, pc != null ? pc : t.l), hi = Math.max(t.h, pc != null ? pc : t.h);
+    const pad = (hi - lo || t.c * 0.01) * 0.08;
+    lo -= pad; hi += pad;
+    const y = v => P + (1 - (v - lo) / (hi - lo)) * (H - 2 * P);
+    const up = t.c >= t.o, color = up ? 'var(--up)' : 'var(--down)';
+    const cx = 90, bw = 40;
+    const top = Math.min(y(t.o), y(t.c)), bh = Math.max(Math.abs(y(t.o) - y(t.c)), 2);
+
+    // Labels to the right, nudged apart so they never overlap.
+    const labels = [['High', t.h], ['Open', t.o], ['Close', t.c], ['Low', t.l]]
+      .map(([k, v]) => ({ k, v, at: y(v), ly: y(v) }))
+      .sort((a, b) => a.at - b.at);
+    const GAP = 17;
+    for (let i = 1; i < labels.length; i++) labels[i].ly = Math.max(labels[i].ly, labels[i - 1].ly + GAP);
+    const overflow = labels[labels.length - 1].ly - (H - 6);
+    if (overflow > 0) labels.forEach(l => { l.ly -= overflow; });
+    for (let i = labels.length - 2; i >= 0; i--) labels[i].ly = Math.min(labels[i].ly, labels[i + 1].ly - GAP);
+
+    let svg = '<svg class="chart day" viewBox="0 0 ' + W + ' ' + H + '" aria-label="Today\'s candle">';
+    if (pc != null) {
+      svg += '<line x1="20" x2="' + (W - 4) + '" y1="' + y(pc).toFixed(1) + '" y2="' + y(pc).toFixed(1)
+        + '" stroke="var(--muted)" stroke-dasharray="4 4" opacity=".7"/>'
+        + '<text x="20" y="' + (y(pc) - 5).toFixed(1) + '" class="lbl muted-lbl">Prev close ' + fmtPrice(pc) + '</text>';
+    }
+    svg += '<line x1="' + cx + '" x2="' + cx + '" y1="' + y(t.h).toFixed(1) + '" y2="' + y(t.l).toFixed(1)
+      + '" stroke="' + color + '" stroke-width="2.5"/>'
+      + '<rect x="' + (cx - bw / 2) + '" y="' + top.toFixed(1) + '" width="' + bw + '" height="' + bh.toFixed(1)
+      + '" rx="3" fill="' + color + '"/>';
+    for (const l of labels) {
+      svg += '<polyline points="' + (cx + bw / 2 + 6) + ',' + l.at.toFixed(1) + ' ' + (cx + bw / 2 + 26) + ',' + l.at.toFixed(1)
+        + ' ' + (cx + bw / 2 + 38) + ',' + l.ly.toFixed(1) + '" fill="none" stroke="var(--line)" stroke-width="1.2"/>'
+        + '<text x="' + (cx + bw / 2 + 44) + '" y="' + (l.ly + 4.5).toFixed(1) + '" class="lbl"><tspan class="muted-lbl">'
+        + l.k + '</tspan> ' + fmtPrice(l.v) + '</text>';
+    }
+    svg += '</svg>';
+    const chg = pc ? ' · ' + pctText((t.c / pc - 1) * 100) + ' vs previous close' : '';
+    el.innerHTML = svg + '<div class="chart-axis num"><span>' + fmtDay(t.d) + chg
+      + (up ? '' : '') + '</span><span>Range ' + fmtPrice(t.h - t.l) + '</span></div>';
   }
 
   // ---------- Rendering ----------
@@ -139,6 +306,7 @@
         + '<div class="px"><div class="price num">' + fmtPrice(r.price) + '</div>'
         + '<span class="badge num ' + badgeCls + '">' + pctText(r.r1d) + '</span></div>'
         + '</div>'
+        + ohlcRow(r.vals && r.vals[0])
         + (err && r.price == null
           ? '<div class="err">' + esc(err) + '</div>'
           : '<div class="chips">' + ['r5d', 'r1m', 'r6m', 'rytd', 'r1y'].map(k =>
@@ -151,7 +319,7 @@
         + (err && r.price == null
           ? '<td colspan="8" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
-            + '<td class="sparkcell">' + sparkline(r.vals, 22) + '</td>'
+            + '<td class="sparkcell" title="' + esc(ohlcTitle(r.vals && r.vals[0])) + '">' + sparkline(r.vals, 22) + '</td>'
             + RET_KEYS.map(k => '<td class="ret"><span class="' + dirClass(r[k]) + '" style="' + heat(k, r[k]) + '">'
               + pctText(r[k]) + '</span></td>').join(''))
         + '</tr>');
@@ -321,9 +489,10 @@
     $('symPrice').textContent = r ? '$' + fmtPrice(r.price) : '';
     $('symBadge').innerHTML = r ? '<span class="badge num ' + (r.r1d > 0 ? 'up' : r.r1d < 0 ? 'down' : 'flat') + '">'
       + pctText(r.r1d) + ' today</span>' : '';
-    $('symChart').innerHTML = bigChart(c && c.vals);
-    $('symRanges').innerHTML = r ? RET_KEYS.map(k => '<div class="chip"><b>' + RET_LABEL[k] + '</b><span class="num '
-      + dirClass(r[k]) + '">' + pctText(r[k]) + '</span></div>').join('') : '';
+    $('symRanges').innerHTML = RET_KEYS.map(k => '<button type="button" class="chip' + (RANGE_OF[k] === state.range ? ' sel' : '')
+      + '" data-range="' + RANGE_OF[k] + '"><b>' + RET_LABEL[k] + '</b><span class="num ' + dirClass(r && r[k]) + '">'
+      + pctText(r && r[k]) + '</span></button>').join('');
+    drawChart(c && c.vals);
     $('symInfo').textContent = r
       ? 'Closing price for ' + new Date(r.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
       : (state.errors[sym] || 'No price loaded yet');
@@ -332,6 +501,7 @@
     $('alertAbove').value = a.above != null ? a.above : '';
     $('alertBelow').value = a.below != null ? a.below : '';
     $('symDialog').showModal();
+    if (document.activeElement) document.activeElement.blur();
     $('symDialog').scrollTop = 0;
   }
 
@@ -365,6 +535,25 @@
     render();
     scheduleNext();
     setStatus(lastUpdatedText());
+  });
+
+  // Range boxes and Line / Candles switch on the detail screen
+  $('symRanges').addEventListener('click', e => {
+    const btn = e.target.closest('[data-range]');
+    if (!btn || !currentSym) return;
+    state.range = btn.dataset.range;
+    kv.set('chartRange', state.range);
+    document.querySelectorAll('#symRanges .chip').forEach(b => b.classList.toggle('sel', b === btn));
+    drawChart(state.cache[currentSym] && state.cache[currentSym].vals);
+  });
+  $('modeSeg').addEventListener('click', e => {
+    const btn = e.target.closest('[data-mode]');
+    if (!btn || !currentSym) return;
+    state.chartMode = btn.dataset.mode;
+    kv.set('chartMode', state.chartMode);
+    if (state.range === '1d') { state.range = '1m'; kv.set('chartRange', '1m');
+      document.querySelectorAll('#symRanges .chip').forEach(b => b.classList.toggle('sel', b.dataset.range === '1m')); }
+    drawChart(state.cache[currentSym] && state.cache[currentSym].vals);
   });
 
   const openFromEvent = e => {
@@ -473,6 +662,8 @@
         });
       }
     }
+    state.chartMode = (await kv.get('chartMode')) || 'candle';
+    state.range = (await kv.get('chartRange')) || '1m';
     const savedInterval = await kv.get('interval');
     state.interval = savedInterval == null ? 15 : savedInterval;
     state.apiKey = (await kv.get('apikey')) || '';

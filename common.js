@@ -35,7 +35,7 @@
   };
 
   // ---------- Prices ----------
-  // Returns daily closes, newest first: [{d: 'YYYY-MM-DD', c: number}, ...]
+  // Returns daily bars, newest first: [{d: 'YYYY-MM-DD', o, h, l, c}, ...]
   async function fetchSeries(symbol, apiKey, size) {
     const url = 'https://api.twelvedata.com/time_series'
       + '?symbol=' + encodeURIComponent(symbol)
@@ -49,8 +49,12 @@
       throw err;
     }
     return json.values
-      .map(v => ({ d: String(v.datetime).slice(0, 10), c: Number(v.close) }))
-      .filter(v => isFinite(v.c));
+      .map(v => ({
+        d: String(v.datetime).slice(0, 10),
+        o: Number(v.open), h: Number(v.high), l: Number(v.low), c: Number(v.close),
+      }))
+      .filter(v => isFinite(v.c))
+      .map(v => (isFinite(v.o) && isFinite(v.h) && isFinite(v.l)) ? v : { d: v.d, c: v.c });
   }
 
   // ---------- Returns ----------
