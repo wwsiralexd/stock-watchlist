@@ -431,7 +431,8 @@
     if (state.loading) return;
     const finish = extra => { scheduleNext(); setStatus(lastUpdatedText() + (extra || '')); };
     if (!state.apiKey) { finish(); return; }
-    const todo = state.symbols.filter(s => force || !state.cache[s] || Date.now() - state.cache[s].at > staleMs());
+    const needsOhlc = s => { const v = state.cache[s].vals; return !v || !v.length || v[0].o == null; };   // saved before candles existed
+    const todo = state.symbols.filter(s => force || !state.cache[s] || needsOhlc(s) || Date.now() - state.cache[s].at > staleMs());
     if (!todo.length) { finish(); return; }
 
     state.loading = true;
