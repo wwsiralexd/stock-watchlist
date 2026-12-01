@@ -255,7 +255,9 @@
   // ---------- Trend display ----------
   const fmtNum = (n, d) => n == null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
   function avgText(t) {
-    return (t.aboveAvg ? 'Above' : 'Below') + ' 50-day avg ' + (t.avgRising ? '↑' : '↓');
+    return 'Price ' + (t.aboveAvg ? 'Above' : 'Below') + ' 50-D Avg'
+      + '<span class="avgarrow" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 10 trading days ago">'
+      + (t.avgRising ? '↑' : '↓') + '</span>';
   }
   function trendBlock(t) {
     if (!t) return '<div class="trend"><span class="tpill side">Not enough history</span></div>';
