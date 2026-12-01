@@ -691,7 +691,19 @@
   $('refreshBtn').addEventListener('click', () => refresh(true));
 
   // Hover hints on the trend column headings (PC table).
-  document.querySelectorAll('th[data-key="tscore"]').forEach(th => { if (th.textContent.trim() === 'Trend') th.title = HINT.trend; });
+  // Trend heading: a styled pop-up table instead of a plain text hint.
+  document.querySelectorAll('th[data-key="tscore"]').forEach(th => {
+    if (th.textContent.trim() !== 'Trend') return;
+    const tip = $('trendTip');
+    th.addEventListener('mouseenter', () => {
+      tip.classList.add('show');
+      const r = th.getBoundingClientRect(), w = tip.offsetWidth;
+      tip.style.top = (r.bottom + 6) + 'px';
+      tip.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    });
+    th.addEventListener('mouseleave', () => tip.classList.remove('show'));
+    window.addEventListener('scroll', () => tip.classList.remove('show'), { passive: true });
+  });
   [['tmove', HINT.move], ['tr2', HINT.r2]].forEach(([k, h]) => {
     const th = document.querySelector('th[data-key="' + k + '"]'); if (th) th.title = h;
   });
