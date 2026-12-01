@@ -22,7 +22,8 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 - **Add a ticker:** type it in the box below the list.
 - **See a 1-year chart, set alerts, change the name shown, or remove a ticker:** tap the stock.
 - **Sort:** on your phone, use the menu at the top right (My order, A–Z, Today, 5 days and so on). On a computer, tap a column heading. Tap it again to reverse the order, and a third time to go back to your own order.
-- **Refresh:** tap ↻. The free plan allows 8 requests a minute, so loading all 17 tickers takes about 2 minutes. When you open the app, it only reloads tickers whose prices are more than 15 minutes old.
+- **Refresh:** tap ↻ any time. The free plan allows 8 requests a minute, so loading all 17 tickers takes about 2 minutes.
+- **Automatic refresh:** while the app is open, it refreshes every 15 minutes on weekdays during US market hours (8:30 AM–4:00 PM Central, including 30 minutes after the close for closing prices). The top of the screen shows when prices were last updated and when the next refresh is due. You can change it to 30 minutes, every hour or off in Settings ⚙. Market holidays aren't skipped.
 
 ## How alerts work
 - Each time the app loads prices, it checks your alert levels. A row whose level has been reached gets a yellow bar, and you get a notification if notifications are on.
@@ -33,4 +34,4 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 Your API key, watchlist and alerts are saved only on your phone. The GitHub page contains only the app.
 
 ## Updating the app later
-Upload the changed files to the repository. Also change `VERSION` at the top of `sw.js` (for example, to `v2`) so phones pick up the new version. It appears the next time you open the app, or the time after.
+Upload the changed files to the repository. Also change `VERSION` at the top of `sw.js` (for example, from `v3` to `v4`) so phones pick up the new version. The app reloads itself once the new version has downloaded.

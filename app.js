@@ -16,7 +16,6 @@
     AAPL: 'Apple', AMZN: 'Amazon', GOOGL: 'Alphabet (Google)', NFLX: 'Netflix', AMD: 'AMD',
     AVGO: 'Broadcom', QQQ: 'Invesco QQQ', SPY: 'SPDR S&P 500 ETF', VTI: 'Vanguard Total Stock Market',
   };
-  const STALE_MS = 15 * 60 * 1000;   // re-download a ticker if its data is older than this
   const PER_MINUTE = 8;              // Twelve Data free plan: 8 requests per minute
   const RET_KEYS = ['r1d', 'r5d', 'r1m', 'r6m', 'rytd', 'r1y'];
   const RET_LABEL = { r1d: '1D', r5d: '5D', r1m: '1M', r6m: '6M', rytd: 'YTD', r1y: '1Y' };
@@ -24,7 +23,7 @@
 
   const state = {
     apiKey: '', symbols: [], alerts: {}, names: {}, cache: {}, errors: {},
-    sort: { key: null, dir: 1 }, loading: false,
+    sort: { key: null, dir: 1 }, loading: false, interval: 15, nextAt: null,
   };
 
   const $ = id => document.getElementById(id);
@@ -167,12 +166,65 @@
 
   function setStatus(text) { statusEl.textContent = text; }
 
-  function lastUpdatedText() {
+  function oldestFetch() {
     const times = state.symbols.map(s => state.cache[s] && state.cache[s].at).filter(Boolean);
-    if (!times.length) return state.apiKey ? '' : 'Add your Twelve Data API key in Settings ⚙';
-    const t = new Date(Math.min(...times));
-    return 'Updated ' + t.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    return times.length ? Math.min(...times) : null;
   }
+
+  function lastUpdatedText() {
+    const t = oldestFetch();
+    if (!t) return state.apiKey ? '' : 'Add your Twelve Data API key in Settings ⚙';
+    let s = 'Updated ' + fmtWhen(t);
+    if (state.nextAt) s += ' · Next ' + fmtWhen(state.nextAt);
+    else if (!state.interval) s += ' · Auto-refresh off';
+    return s;
+  }
+
+  // "3:45 PM", "tomorrow 8:30 AM", "Mon 8:30 AM" or "Nov 28 3:45 PM"
+  function fmtWhen(ms) {
+    const d = new Date(ms), now = new Date();
+    const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const days = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 864e5);
+    if (days === 0) return time;
+    if (days === 1) return 'tomorrow ' + time;
+    if (days === -1) return 'yesterday ' + time;
+    return d.toLocaleDateString(undefined, days > 0 && days < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }) + ' ' + time;
+  }
+
+  // ---------- Automatic refresh ----------
+  // Runs only while the app is open, on weekdays from 9:30 AM to 4:30 PM Eastern
+  // (market hours plus 30 minutes to pick up closing prices). Holidays aren't skipped.
+  const ET = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+  });
+  function inMarketWindow(ms) {
+    const p = {};
+    ET.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
+    const m = (Number(p.hour) % 24) * 60 + Number(p.minute);
+    return m >= 570 && m < 990;
+  }
+  function nextWindowStart(ms) {
+    let t = Math.ceil(ms / 60000) * 60000;
+    const start = t;
+    for (let i = 0; i < 7 * 96 && !inMarketWindow(t); i++) t += 15 * 60000;
+    while (t - 60000 >= start && inMarketWindow(t - 60000)) t -= 60000;   // back up to the opening minute
+    return t;
+  }
+  function scheduleNext() {
+    if (!state.interval || !state.apiKey) { state.nextAt = null; return; }
+    const base = oldestFetch() || Date.now();
+    const t = Math.max(base + state.interval * 60000, Date.now() + 60000);
+    state.nextAt = inMarketWindow(t) ? t : nextWindowStart(t);
+  }
+  // Re-download a ticker if its data is older than this.
+  const staleMs = () => (state.interval ? state.interval - 1 : 15) * 60000;
+
+  setInterval(() => {
+    if (state.nextAt && !state.loading && document.visibilityState === 'visible' && Date.now() >= state.nextAt) {
+      refresh(false);
+    }
+  }, 20000);
 
   // ---------- Downloading ----------
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -209,9 +261,10 @@
 
   async function refresh(force) {
     if (state.loading) return;
-    if (!state.apiKey) { setStatus(lastUpdatedText()); return; }
-    const todo = state.symbols.filter(s => force || !state.cache[s] || Date.now() - state.cache[s].at > STALE_MS);
-    if (!todo.length) { setStatus(lastUpdatedText()); return; }
+    const finish = extra => { scheduleNext(); setStatus(lastUpdatedText() + (extra || '')); };
+    if (!state.apiKey) { finish(); return; }
+    const todo = state.symbols.filter(s => force || !state.cache[s] || Date.now() - state.cache[s].at > staleMs());
+    if (!todo.length) { finish(); return; }
 
     state.loading = true;
     $('refreshBtn').disabled = true;
@@ -231,7 +284,7 @@
     $('refreshBtn').disabled = false;
     $('refreshIcon').classList.remove('spin');
     const errs = todo.filter(s => state.errors[s]);
-    setStatus(lastUpdatedText() + (errs.length ? ' · No data for ' + errs.join(', ') : ''));
+    finish(errs.length ? ' · No data for ' + errs.join(', ') : '');
   }
 
   // ---------- Alerts ----------
@@ -310,6 +363,7 @@
     await Promise.all([kv.set('symbols', state.symbols), kv.set('alerts', state.alerts), kv.set('cache', state.cache)]);
     $('symDialog').close('cancel');
     render();
+    scheduleNext();
     setStatus(lastUpdatedText());
   });
 
@@ -383,12 +437,20 @@
 
   $('settingsBtn').addEventListener('click', () => {
     $('apiKey').value = state.apiKey;
+    $('autoSel').value = String(state.interval);
     updateNotifyUi();
     $('settingsDialog').showModal();
   });
 
   $('settingsDialog').addEventListener('close', async () => {
     if ($('settingsDialog').returnValue !== 'save') return;
+    const interval = Number($('autoSel').value);
+    if (interval !== state.interval) {
+      state.interval = interval;
+      await kv.set('interval', interval);
+      scheduleNext();
+      if (!state.loading) setStatus(lastUpdatedText());
+    }
     const key = $('apiKey').value.trim();
     if (key === state.apiKey) return;
     state.apiKey = key;
@@ -403,7 +465,16 @@
   async function init() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').then(registerBackgroundCheck).catch(() => {});
+      // When a new version of the app finishes downloading, reload once to show it.
+      if (navigator.serviceWorker.controller) {
+        let reloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!reloading) { reloading = true; location.reload(); }
+        });
+      }
     }
+    const savedInterval = await kv.get('interval');
+    state.interval = savedInterval == null ? 15 : savedInterval;
     state.apiKey = (await kv.get('apikey')) || '';
     const saved = await kv.get('symbols');
     state.symbols = saved || DEFAULT_SYMBOLS.slice();
@@ -412,13 +483,16 @@
     state.cache = (await kv.get('cache')) || {};
     if (!saved) await kv.set('symbols', state.symbols);
     render();
+    scheduleNext();
     setStatus(lastUpdatedText());
     if (!state.apiKey) { $('settingsBtn').click(); return; }
     refresh(false);
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.apiKey) refresh(false);
+    if (document.visibilityState !== 'visible') return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    if (state.apiKey) refresh(false);
   });
 
   init();

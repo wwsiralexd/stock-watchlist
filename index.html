@@ -218,6 +218,15 @@
     <input id="apiKey" autocomplete="off" spellcheck="false" placeholder="Paste your key">
     <p class="muted">Get a free key at <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">twelvedata.com</a>.
       It's saved only on this device.</p>
+    <label for="autoSel">Automatic refresh</label>
+    <select id="autoSel" style="font-size:15px;padding:9px 10px;width:100%">
+      <option value="15">Every 15 minutes</option>
+      <option value="30">Every 30 minutes</option>
+      <option value="60">Every hour</option>
+      <option value="0">Off</option>
+    </select>
+    <p class="muted">Runs while the app is open, on weekdays during US market hours
+      (8:30 AM–4:00 PM Central, including 30 minutes after the close for closing prices). Every 15 minutes uses about 450 of your 800 daily requests at most.</p>
     <label>Notifications</label>
     <button type="button" id="notifyBtn">Turn on notifications</button>
     <p class="muted" id="notifyInfo"></p>
