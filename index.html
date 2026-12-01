@@ -81,6 +81,9 @@
   .tpill.down { background: rgba(var(--down-rgb), .16); color: var(--down); }
   .tpill.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
   .tpill.side { background: var(--card2); color: var(--muted); }
+  .tpill.sup { background: var(--up); color: #fff; }
+  .tpill.sdown { background: var(--down); color: #fff; }
+  @media (prefers-color-scheme: dark) { .tpill.sup, .tpill.sdown { color: #0b1220; } }
   .tmove { font-size: 13px; color: var(--muted); white-space: nowrap; }
   .tmove b { font-weight: 650; }
   .tdetail { margin-top: 6px; font-size: 12px; color: var(--muted); }

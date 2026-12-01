@@ -104,6 +104,8 @@
     slopeFactor: 1.1,    // a best-fit line's change varies ~10% more than an endpoint change
     minScore: 1.0,       // the move must be at least this many "random ranges"
     minR2: 0.5,          // and the path at least this steady
+    strongScore: 2.0,    // "Strong" tier: about twice the normal random range
+    strongR2: 0.7,       // and a clearly steady path
     avgDays: 50,         // 50-day average
     avgLookback: 10,     // compared with the 50-day average 10 trading days ago
   };
@@ -145,10 +147,16 @@
     const strong = Math.abs(score) >= T.minScore && r2 >= T.minR2;
     let label = 'Sideways', kind = 'side';
     if (strong && score > 0) {
-      if (aboveAvg && avgRising) { label = 'Uptrend'; kind = 'up'; }
+      if (aboveAvg && avgRising) {
+        if (score >= T.strongScore && r2 >= T.strongR2) { label = 'Strong uptrend'; kind = 'sup'; }
+        else { label = 'Uptrend'; kind = 'up'; }
+      }
       else { label = 'Uptrend, weakening'; kind = 'warn'; }
     } else if (strong && score < 0) {
-      if (!aboveAvg && !avgRising) { label = 'Downtrend'; kind = 'down'; }
+      if (!aboveAvg && !avgRising) {
+        if (score <= -T.strongScore && r2 >= T.strongR2) { label = 'Strong downtrend'; kind = 'sdown'; }
+        else { label = 'Downtrend'; kind = 'down'; }
+      }
       else { label = 'Downtrend, easing'; kind = 'warn'; }
     }
     return { label, kind, move, score, r2, vol: vol * 100, randomRange: (Math.exp(randomRange) - 1) * 100,

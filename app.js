@@ -255,8 +255,8 @@
   // ---------- Trend display ----------
   const HINT = {
     move: "3-Mo Move: change along the best-fit line over the last 63 trading days (about 3 months): the line's end value vs. its start value",
-    score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 1.0 (up) or at most −1.0 (down)',
-    r2: 'R²: how steadily the daily closes followed the best-fit line, from 0 to 1. Trend if at least 0.5',
+    score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 1.0 (up) or at most −1.0 (down); Strong if at least 2.0 or at most −2.0',
+    r2: 'R²: how steadily the daily closes followed the best-fit line, from 0 to 1. Trend if at least 0.5; Strong if at least 0.7',
     avg: '50-Day Average: today\'s price vs. today\'s 50-D Avg (the average of the last 50 trading days\' closes)',
   };
   const fmtNum = (n, d) => n == null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
