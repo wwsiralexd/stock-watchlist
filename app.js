@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { kv, fetchSeries, computeReturns, computeTrend, evaluateAlert, isTriggered } = self.SW;
+  const { kv, fetchSeries, computeReturns, computeTrend, computePrevious, evaluateAlert, isTriggered } = self.SW;
 
   const DEFAULT_SYMBOLS = [
     'ARM', 'GOOG', 'META', 'MSFT', 'MU', 'NVDA', 'RIVN', 'TSLA',
@@ -49,7 +49,7 @@
   }
 
   // ---------- Charts (SVG) ----------
-  // Mini chart for cards: the last month as a line, then today's candle in its own slot.
+  // Mini chart: the last 3 months as a line with its best-fit line (dashed), then today's candle in its own slot.
   // The candle is scaled to today's range and the previous close, so its shape is always readable;
   // the O/H/L/C row and the badge show how big the move was.
   function sparkline(vals, days) {
@@ -57,19 +57,29 @@
     const today = vals[0];
     const past = vals.slice(0, days + 1).reverse();   // oldest → newest, through today
     const W = 100, H = 34, P = 2;
-    const lo = Math.min(...past.map(v => v.c)), hi = Math.max(...past.map(v => v.c)), span = hi - lo || 1;
+    // Best-fit line through the log of the closes: the same line the 3-Mo Move and R² come from.
+    const n = past.length, ys = past.map(v => Math.log(v.c)), xm = (n - 1) / 2, ym = ys.reduce((a, b) => a + b, 0) / n;
+    let sxy = 0, sxx = 0;
+    ys.forEach((yv, x) => { sxy += (x - xm) * (yv - ym); sxx += (x - xm) * (x - xm); });
+    const b = sxx ? sxy / sxx : 0, fit = past.map((v, x) => Math.exp(ym + b * (x - xm)));
+    const all = past.map(v => v.c).concat(fit);
+    const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
     const y = v => P + (1 - (v - lo) / span) * (H - 2 * P);
-    const line = past.map((v, i) => ((i / (past.length - 1)) * W).toFixed(1) + ',' + y(v.c).toFixed(1)).join(' ');
+    const xs = i => ((i / (n - 1)) * W).toFixed(1);
+    const line = past.map((v, i) => xs(i) + ',' + y(v.c).toFixed(1)).join(' ');
+    const fitLine = fit.map((f, i) => xs(i) + ',' + y(f).toFixed(1)).join(' ');
     const color = today.c >= past[0].c ? 'var(--up)' : 'var(--down)';
     const closes = past.map(v => v.c);
     const md = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    const lineHint = '1-Mo: ' + md(past[0].d) + ' close ' + fmtPrice(past[0].c) + ' → ' + md(today.d) + ' close ' + fmtPrice(today.c)
+    const lineHint = '3-Mo: ' + md(past[0].d) + ' close ' + fmtPrice(past[0].c) + ' → ' + md(today.d) + ' close ' + fmtPrice(today.c)
       + ' (' + pctText((today.c / past[0].c - 1) * 100) + ') · Low ' + fmtPrice(Math.min(...closes)) + ' · High ' + fmtPrice(Math.max(...closes));
     let html = '<div class="spark"><svg class="sl" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">'
       + '<title>' + esc(lineHint) + '</title>'
       + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="' + color + '" opacity=".12"/>'
       + '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.8" '
-      + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+      + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'
+      + '<polyline points="' + fitLine + '" fill="none" stroke="var(--text)" stroke-opacity=".55" stroke-width="1.2" '
+      + 'stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg>';
     if (today.o != null) {
       // Today's candle, scaled to today's range and the previous close (dashed line).
       const pc = vals[1] ? vals[1].c : today.o;
@@ -262,7 +272,8 @@
 
   // ---------- Trend display ----------
   const HINT = {
-    chart: "1-Mo Chart: closing prices over the last month (about 22 trading days). At the right, today's candle on its own scale, with the dashed line at yesterday's close. Its size isn't comparable to the line.",
+    chart: "3-Mo Chart: closing prices over the last 3 months (63 trading days), with the best-fit line dashed. At the right, today's candle on its own scale, with the dashed line at yesterday's close. Its size isn't comparable to the line.",
+    prev: 'Previous: the trend label before the current one, and the day the current one began. A label counts only once it has held for 3 trading days in a row.',
     trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 1.0 (or at most −1.0) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
     move: "3-Mo Move: change along the best-fit line over the last 63 trading days (about 3 months): the line's end value vs. its start value",
     score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 1.0 (up) or at most −1.0 (down); Strong if at least 2.0 or at most −2.0',
@@ -275,11 +286,36 @@
       + '<span class="avgarrow" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 50-D Avg 10 trading days ago">'
       + (t.avgRising ? '↑' : '↓') + '</span>';
   }
-  function trendBlock(t) {
+  const prevMemo = new WeakMap();
+  function previousOf(vals) {
+    if (!vals) return null;
+    if (!prevMemo.has(vals)) prevMemo.set(vals, computePrevious(vals, 3));
+    return prevMemo.get(vals);
+  }
+  function fmtShortDate(d) {
+    const dt = new Date(d + 'T12:00:00'), sameYear = dt.getFullYear() === new Date().getFullYear();
+    return dt.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function noChangeText(p) {
+    return p && p.days >= 250 ? 'No change in the past year' : 'No change in the available history';
+  }
+  function prevLine(p) {
+    if (!p) return '';
+    if (!p.prev) return '<div class="tprev">' + noChangeText(p) + '</div>';
+    return '<div class="tprev">Was <b class="tk-' + p.prev.kind + '">' + p.prev.label + '</b> until ' + fmtShortDate(p.until) + '</div>';
+  }
+  function prevCell(p) {
+    if (!p) return '<td></td>';
+    if (!p.prev) return '<td class="prevcell" title="' + esc(HINT.prev) + '">' + noChangeText(p) + '</td>';
+    return '<td class="prevcell" title="' + esc(p.prev.label + ' until ' + fmtShortDate(p.until) + ', when the current label began. ' + HINT.prev) + '">'
+      + '<b class="tk-' + p.prev.kind + '">' + p.prev.label + '</b><span class="until">until ' + fmtShortDate(p.until) + '</span></td>';
+  }
+  function trendBlock(t, p) {
     if (!t) return '<div class="trend"><span class="tpill side">Not enough history</span></div>';
     return '<div class="trend">'
       + '<div class="trow"><span class="tpill ' + t.kind + '">' + t.label + '</span>'
       + '<span class="tmove num">3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b></span></div>'
+      + prevLine(p)
       + '<div class="tdetail num">Score ' + fmtNum(t.score, 1) + ' · R² ' + t.r2.toFixed(2) + ' · ' + avgText(t) + '</div>'
       + '</div>';
   }
@@ -292,9 +328,10 @@
     'Downtrend, easing': 'Downtrend, easing: Score at most −1.0 and R² at least 0.5, but the price is above its 50-D Avg or the 50-D Avg isn\'t falling',
     'Sideways': 'Sideways: Score between −1.0 and 1.0, or R² below 0.5, so no clear trend',
   };
-  function trendCells(t) {
-    if (!t) return '<td style="text-align:left" title="Fewer than about 64 trading days of prices"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td>';
+  function trendCells(t, p) {
+    if (!t) return '<td style="text-align:left" title="Fewer than about 64 trading days of prices"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td><td></td>';
     return '<td style="text-align:left" title="' + esc(LABEL_HINT[t.label] || '') + '"><span class="tpill ' + t.kind + '">' + t.label + '</span></td>'
+      + prevCell(p)
       + '<td class="num ' + dirClass(t.move) + '" title="' + esc(HINT.move) + '">' + pctText(t.move) + '</td>'
       + '<td class="num" title="' + esc(HINT.score) + '">' + fmtNum(t.score, 1) + '</td>'
       + '<td class="num" title="' + esc(HINT.r2) + '">' + t.r2.toFixed(2) + '</td>'
@@ -331,7 +368,7 @@
 
     if (!rows.length) {
       cardsEl.innerHTML = '<li class="empty">Your watchlist is empty. Add a ticker below.</li>';
-      rowsEl.innerHTML = '<tr><td colspan="10" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
+      rowsEl.innerHTML = '<tr><td colspan="11" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
       $('alertBanner').style.display = 'none';
       return;
     }
@@ -351,25 +388,25 @@
       cards.push('<li class="card' + (hit ? ' triggered' : '') + '" data-sym="' + esc(r.sym) + '">'
         + '<div class="top">'
         + '<div class="who"><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + (name || '&nbsp;') + '</div></div>'
-        + sparkline(r.vals, 22)
+        + sparkline(r.vals, 63)
         + '<div class="px"><div class="price num">' + fmtPrice(r.price) + '</div>'
         + '<span class="badge num ' + badgeCls + '">' + pctText(r.r1d) + '</span></div>'
         + '</div>'
         + ohlcRow(r.vals && r.vals[0])
         + (err && r.price == null
           ? '<div class="err">' + esc(err) + '</div>'
-          : trendBlock(r.trend))
+          : trendBlock(r.trend, r.trend ? previousOf(r.vals) : null))
         + '</li>');
 
       // Table row (PC)
       trs.push('<tr data-sym="' + esc(r.sym) + '"' + (hit ? ' class="triggered"' : '') + '>'
         + '<td><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + name + '</div></td>'
         + (err && r.price == null
-          ? '<td colspan="9" class="err" style="text-align:left">' + esc(err) + '</td>'
+          ? '<td colspan="10" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
-            + '<td class="sparkcell">' + sparkline(r.vals, 22) + '</td>'
+            + '<td class="sparkcell">' + sparkline(r.vals, 63) + '</td>'
             + '<td class="ret"><span class="' + dirClass(r.r1d) + '" style="' + heat('r1d', r.r1d) + '">' + pctText(r.r1d) + '</span></td>'
-            + trendCells(r.trend))
+            + trendCells(r.trend, r.trend ? previousOf(r.vals) : null))
         + '</tr>');
     }
     cardsEl.innerHTML = cards.join('');
@@ -459,7 +496,7 @@
     for (let attempt = 0; attempt < 2; attempt++) {
       await throttle();
       try {
-        state.cache[sym] = { at: Date.now(), vals: await fetchSeries(sym, state.apiKey, 300) };
+        state.cache[sym] = { at: Date.now(), vals: await fetchSeries(sym, state.apiKey, 400) };
         delete state.errors[sym];
         return;
       } catch (e) {
@@ -714,6 +751,7 @@
     window.addEventListener('scroll', () => tip.classList.remove('show'), { passive: true });
   });
   const chartTh = document.querySelector('th[data-key="spark"]'); if (chartTh) chartTh.title = HINT.chart;
+  const prevTh = document.querySelector('th.prevhead'); if (prevTh) prevTh.title = HINT.prev;
   [['tmove', HINT.move], ['tr2', HINT.r2]].forEach(([k, h]) => {
     const th = document.querySelector('th[data-key="' + k + '"]'); if (th) th.title = h;
   });

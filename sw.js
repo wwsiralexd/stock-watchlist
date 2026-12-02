@@ -2,7 +2,7 @@
 // when Chrome allows it (Periodic Background Sync).
 importScripts('common.js');
 
-const VERSION = 'v17';
+const VERSION = 'v18';
 const SHELL = ['./', 'index.html', 'app.js', 'common.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -48,7 +48,7 @@ async function checkAlertsInBackground() {
   const cache = (await kv.get('cache')) || {};
   for (const sym of symbols) {
     try {
-      const vals = await fetchSeries(sym, apiKey, 300);
+      const vals = await fetchSeries(sym, apiKey, 400);
       cache[sym] = { at: Date.now(), vals };
       for (const msg of evaluateAlert(alerts, sym, vals[0].c)) {
         await self.registration.showNotification('Stock alert', {

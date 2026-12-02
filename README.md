@@ -20,7 +20,7 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 
 ## Using it
 - **Add a ticker:** type it in the box below the list.
-- **Today's candle:** each card shows today's candle next to the 1-month line (the dashed line is the previous close), with the day's open, high, low and close (O/H/L/C) underneath. The candle is drawn on its own scale (today's range and yesterday's close), so its size isn't comparable to the line. On a computer, hover over the line for the month's start and end closes, % change, low and high, or over the candle for today's prices.
+- **3-Mo Chart:** each card shows the last 3 months of closing prices (63 trading days) with the best-fit line dashed (the line the 3-Mo Move and R² come from), plus today's candle on the right (the dashed line by the candle is yesterday's close), with the day's open, high, low and close (O/H/L/C) underneath. The candle is drawn on its own scale (today's range and yesterday's close), so its size isn't comparable to the line. On a computer, hover over the line for the 3-month start and end closes, % change, low and high, or over the candle for today's prices.
 - **Charts:** tap a stock, then tap a period box (1D, 5D, 1M, 6M, YTD, 1Y) to chart that period. Switch between **Line** and **Candles** at the top right. 1D shows today's candle with its prices labeled. Long periods use weekly candles. Tap or drag on a chart to see that day's or week's open, high, low and close.
 - **Alerts, name or remove:** tap the stock.
 - **Trend label (start page):** each stock shows Strong uptrend, Uptrend, Strong downtrend, Downtrend, Sideways, "Uptrend, weakening" or "Downtrend, easing," based on the last 3 months (63 trading days):
@@ -30,6 +30,7 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
   - **50-day avg:** whether today's price is above or below its 50-day average, and whether today's 50-day average is higher (↑) or lower (↓) than the 50-day average 10 trading days ago.
   - It's an Uptrend or Downtrend when the score is at least 1.0 *and* R² is at least 0.5, otherwise Sideways. If the 50-day check doesn't agree with the direction, it's "weakening" or "easing."
   - **Strong uptrend / Strong downtrend:** the score is at least 2.0 (or at most −2.0) *and* R² is at least 0.7, and the 50-day check agrees. Shown in a deeper color.
+  - **Previous trend:** the label before the current one and the day the current one began, for example "Was Strong uptrend until Nov 20." The app works out the label for each past trading day from about 16 months of prices; a new label counts only once it has held for 3 trading days in a row. If it hasn't changed, it says "No change in the past year." On a computer it's the **Previous** column.
   - Sort by **Trend score** in the menu at the top right. The historical returns are still on the detail screen's period boxes.
 - **Sort:** on your phone, use the menu at the top right (My order, A–Z, Today, Trend score). On a computer, tap a column heading. Tap it again to reverse the order, and a third time to go back to your own order.
 - **Refresh:** tap ↻ any time. The free plan allows 8 requests a minute, so loading all 17 tickers takes about 2 minutes.

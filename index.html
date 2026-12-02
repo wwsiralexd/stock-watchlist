@@ -87,6 +87,12 @@
   .tmove { font-size: 13px; color: var(--muted); white-space: nowrap; }
   .tmove b { font-weight: 650; }
   .tdetail { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .tprev { margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+  .tprev b, .prevcell b { font-weight: 600; }
+  .tk-sup, .tk-up { color: var(--up); } .tk-sdown, .tk-down { color: var(--down); }
+  .tk-warn { color: var(--warn); } .tk-side { color: var(--text); }
+  td.prevcell { text-align: left; font-size: 13px; color: var(--muted); }
+  td.prevcell .until { display: block; font-size: 12px; margin-top: 2px; }
   .tip { position: fixed; z-index: 20; display: none; background: var(--card); border: 1px solid var(--line);
     border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.35); padding: 10px 12px; pointer-events: none; }
   .tip.show { display: block; }
@@ -156,6 +162,12 @@
   .lbl { font-size: 13px; fill: var(--text); font-variant-numeric: tabular-nums; font-family: inherit; }
   .muted-lbl { fill: var(--muted); font-size: 12px; }
   .ohlc { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12.5px; padding: 0 2px; }
+  dialog input, dialog select { border: 1.5px solid color-mix(in srgb, var(--muted) 80%, transparent); background: var(--bg); }
+  dialog input:hover, dialog select:hover { border-color: var(--muted); }
+  dialog input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  dialog input[type=number]::-webkit-inner-spin-button, dialog input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  dialog input:focus, dialog select:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
   dialog label { display: block; margin: 14px 0 5px; font-size: 13px; color: var(--muted); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
@@ -192,9 +204,10 @@
       <tr>
         <th data-key="sym">Symbol</th>
         <th data-key="price">Price</th>
-        <th data-key="spark" class="nosort" style="text-align:left">1-Mo Chart</th>
+        <th data-key="spark" class="nosort" style="text-align:left">3-Mo Chart</th>
         <th data-key="r1d">Today</th>
         <th data-key="tscore" style="text-align:left">Trend</th>
+        <th class="nosort prevhead" style="text-align:left">Previous</th>
         <th data-key="tmove">3-Mo Move</th>
         <th data-key="tscore">Score</th>
         <th data-key="tr2">R²</th>

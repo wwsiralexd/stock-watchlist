@@ -163,6 +163,39 @@
       avgNow, avgThen, aboveAvg, avgRising };
   }
 
+  // ---------- Previous trend ----------
+  // Works out the label for each past trading day, then finds the label before the current one.
+  // A new label counts only once it has held for `hold` trading days in a row.
+  function computePrevious(vals, hold) {
+    hold = hold || 3;
+    const days = [];                                   // oldest → newest
+    for (let k = vals.length - 1; k >= 0; k--) {
+      const t = computeTrend(vals.slice(k));
+      if (t) days.push({ d: vals[k].d, label: t.label, kind: t.kind });
+    }
+    if (!days.length) return null;
+    const segs = [{ label: days[0].label, kind: days[0].kind, start: days[0].d }];
+    let run = null;                                    // { label, kind, start, len }
+    for (let i = 1; i < days.length; i++) {
+      const cur = segs[segs.length - 1];
+      const day = days[i];
+      if (day.label === cur.label) { run = null; continue; }
+      if (run && run.label === day.label) run.len++;
+      else run = { label: day.label, kind: day.kind, start: day.d, len: 1 };
+      if (run.len >= hold) { segs.push({ label: run.label, kind: run.kind, start: run.start }); run = null; }
+    }
+    const today = days[days.length - 1], last = segs[segs.length - 1];
+    if (today.label === last.label) {
+      if (segs.length < 2) return { prev: null, days: days.length };
+      const p = segs[segs.length - 2];
+      return { prev: { label: p.label, kind: p.kind }, until: last.start, days: days.length };
+    }
+    // Today's label is new (not yet held 3 days): the previous one is the last confirmed label.
+    let i = days.length - 1;
+    while (i > 0 && days[i - 1].label === today.label) i--;
+    return { prev: { label: last.label, kind: last.kind }, until: days[i].d, days: days.length };
+  }
+
   // ---------- Alerts ----------
   // alerts: { SYM: { above: number|null, below: number|null, firedAbove: bool, firedBelow: bool } }
   // Fires once when the price crosses a level; re-arms when it moves back.
@@ -197,5 +230,5 @@
     return (a.above != null && price >= a.above) || (a.below != null && price <= a.below);
   }
 
-  g.SW = { kv, fetchSeries, computeReturns, computeTrend, TREND, monthsBack, evaluateAlert, isTriggered };
+  g.SW = { kv, fetchSeries, computeReturns, computeTrend, computePrevious, TREND, monthsBack, evaluateAlert, isTriggered };
 })(typeof self !== 'undefined' ? self : globalThis);
