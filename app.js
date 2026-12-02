@@ -360,7 +360,9 @@
     return rows;
   }
 
+  let drag = null, press = null, suppressClick = false, renderPending = false;
   function render() {
+    if (drag) { renderPending = true; return; }
     const rows = sortedRows();
     const cardsEl = $('cards'), rowsEl = $('rows');
     document.querySelectorAll('th').forEach(th => th.classList.toggle('sorted', th.dataset.key === state.sort.key));
@@ -400,7 +402,8 @@
 
       // Table row (PC)
       trs.push('<tr data-sym="' + esc(r.sym) + '"' + (hit ? ' class="triggered"' : '') + '>'
-        + '<td><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + name + '</div></td>'
+        + '<td class="symcell"><div class="symwrap">' + (state.sort.key ? '' : '<span class="grip" title="Drag to reorder">⋮⋮</span>')
+        + '<div class="symtext"><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + name + '</div></div></div></td>'
         + (err && r.price == null
           ? '<td colspan="10" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
@@ -643,11 +646,115 @@
   });
 
   const openFromEvent = e => {
+    if (suppressClick || e.target.closest('.grip')) return;
     const el = e.target.closest('[data-sym]');
     if (el) openSymbol(el.dataset.sym);
   };
   $('cards').addEventListener('click', openFromEvent);
   $('rows').addEventListener('click', openFromEvent);
+
+  // ---------- Drag to reorder (My order) ----------
+  // Phone cards: press and hold, then drag. Computer table: drag the ⋮⋮ grip.
+  function showNote(msg) {
+    setStatus(msg);
+    clearTimeout(showNote.t);
+    showNote.t = setTimeout(() => { if (!state.loading) setStatus(lastUpdatedText()); }, 2500);
+  }
+  function startDrag(el, clientY) {
+    if (state.sort.key) { showNote('Switch to My order to rearrange'); return; }
+    drag = { el, container: el.parentElement, startPageY: clientY + window.scrollY, lastY: clientY, raf: 0,
+      before: [...el.parentElement.children].map(n => n.dataset.sym).join(',') };
+    el.classList.add('dragging');
+    document.body.classList.add('is-dragging');
+    try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* no vibration */ }
+    const tick = () => {
+      if (!drag) return;
+      const y = drag.lastY, edge = 70;
+      if (y < edge) window.scrollBy(0, -Math.ceil((edge - y) / 5));
+      else if (y > window.innerHeight - edge) window.scrollBy(0, Math.ceil((y - window.innerHeight + edge) / 5));
+      moveDrag(y);
+      drag.raf = requestAnimationFrame(tick);
+    };
+    drag.raf = requestAnimationFrame(tick);
+  }
+  // Slide a neighbor smoothly into its new place after it moves in the page.
+  function slide(node, change) {
+    const a = node.getBoundingClientRect().top;
+    change();
+    const b = node.getBoundingClientRect().top;
+    node.style.transition = 'none';
+    node.style.transform = 'translateY(' + (a - b) + 'px)';
+    requestAnimationFrame(() => { node.style.transition = 'transform .15s ease'; node.style.transform = ''; });
+  }
+  function moveDrag(clientY) {
+    const el = drag.el, c = drag.container;
+    drag.lastY = clientY;
+    let dy = clientY + window.scrollY - drag.startPageY;
+    el.style.transform = 'translateY(' + dy + 'px)' + (el.tagName === 'LI' ? ' scale(1.02)' : '');
+    for (let guard = 0; guard < 50; guard++) {
+      const r = el.getBoundingClientRect(), mid = r.top + r.height / 2;
+      const prev = el.previousElementSibling, next = el.nextElementSibling;
+      const top0 = el.offsetTop;
+      if (next && next.dataset.sym && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) {
+        slide(next, () => c.insertBefore(next, el));
+      } else if (prev && prev.dataset.sym && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) {
+        slide(prev, () => c.insertBefore(el, prev));
+      } else break;
+      const shift = el.offsetTop - top0;            // keep the item under the finger after it moves
+      drag.startPageY += shift; dy -= shift;
+      el.style.transform = 'translateY(' + dy + 'px)' + (el.tagName === 'LI' ? ' scale(1.02)' : '');
+    }
+  }
+  async function endDrag() {
+    const d = drag; drag = null;
+    cancelAnimationFrame(d.raf);
+    d.el.classList.remove('dragging');
+    d.el.style.transform = '';
+    document.body.classList.remove('is-dragging');
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 350);
+    const order = [...d.container.children].map(n => n.dataset.sym).filter(Boolean);
+    if (order.join(',') !== d.before && order.length === state.symbols.length) {
+      state.symbols = order;
+      await kv.set('symbols', state.symbols);
+    }
+    renderPending = false;
+    render();
+  }
+  function bindReorder(container, itemSel, handleSel) {
+    container.addEventListener('pointerdown', e => {
+      if (e.button > 0 || drag) return;
+      const item = e.target.closest(itemSel);
+      if (!item) return;
+      const onHandle = handleSel ? e.target.closest(handleSel) : null;
+      if (handleSel && !onHandle) return;                       // table rows: grip only
+      press = { item, x: e.clientX, y: e.clientY, id: e.pointerId, started: false,
+        immediate: !!onHandle && e.pointerType === 'mouse' };
+      if (press.immediate) e.preventDefault();
+      else press.timer = setTimeout(() => {
+        if (press && !press.started) { press.started = true; startDrag(press.item, press.y); }
+      }, 450);
+    });
+    container.addEventListener('contextmenu', e => { if (e.target.closest(itemSel)) e.preventDefault(); });
+  }
+  document.addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return;
+    if (drag) { moveDrag(e.clientY); return; }
+    if (press.started) return;
+    const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+    if (press.immediate && moved > 3) { press.started = true; startDrag(press.item, press.y); if (drag) moveDrag(e.clientY); }
+    else if (!press.immediate && moved > 8) { clearTimeout(press.timer); press = null; }   // a scroll, not a drag
+  });
+  const endPress = () => {
+    if (!press) return;
+    clearTimeout(press.timer);
+    press = null;
+    if (drag) endDrag();
+  };
+  document.addEventListener('pointerup', endPress);
+  document.addEventListener('pointercancel', endPress);
+  document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+  bindReorder($('cards'), 'li.card[data-sym]', null);
+  bindReorder($('rows'), 'tr[data-sym]', '.grip');
 
   // ---------- Sorting ----------
   document.querySelectorAll('th:not(.nosort)').forEach(th => th.addEventListener('click', () => {
