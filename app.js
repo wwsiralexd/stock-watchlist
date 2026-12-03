@@ -310,10 +310,17 @@
     return '<td class="prevcell" title="' + esc(p.prev.label + ' until ' + fmtShortDate(p.until) + ', when the current direction began. ' + HINT.prev) + '">'
       + '<b class="tk-' + p.prev.kind + '">' + p.prev.label + '</b><span class="until">until ' + fmtShortDate(p.until) + '</span></td>';
   }
+  const NEW_DAYS = 5;   // show "New" for 5 trading days after a direction change is confirmed
+  const isNew = p => !!(p && p.prev && p.confirmedAgo != null && p.confirmedAgo < NEW_DAYS);
+  function newBadge(p) {
+    if (!isNew(p)) return '';
+    return '<span class="newbadge" title="Trend direction changed on ' + fmtShortDate(p.until) + ' (confirmed '
+      + fmtShortDate(p.confirmedOn) + ' after 3 trading days)">New</span>';
+  }
   function trendBlock(t, p) {
     if (!t) return '<div class="trend"><span class="tpill side">Not enough history</span></div>';
     return '<div class="trend">'
-      + '<div class="trow"><span class="tpill ' + t.kind + '">' + t.label + '</span>'
+      + '<div class="trow"><span><span class="tpill ' + t.kind + '">' + t.label + '</span>' + newBadge(p) + '</span>'
       + '<span class="tmove num">3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b></span></div>'
       + prevLine(p)
       + '<div class="tdetail num">Score ' + fmtNum(t.score, 1) + ' · R² ' + t.r2.toFixed(2) + ' · ' + avgText(t) + '</div>'
@@ -330,7 +337,7 @@
   };
   function trendCells(t, p) {
     if (!t) return '<td style="text-align:left" title="Fewer than about 64 trading days of prices"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td><td></td>';
-    return '<td style="text-align:left" title="' + esc(LABEL_HINT[t.label] || '') + '"><span class="tpill ' + t.kind + '">' + t.label + '</span></td>'
+    return '<td style="text-align:left" title="' + esc(LABEL_HINT[t.label] || '') + '"><span class="tpill ' + t.kind + '">' + t.label + '</span>' + newBadge(p) + '</td>'
       + prevCell(p)
       + '<td class="num ' + dirClass(t.move) + '" title="' + esc(HINT.move) + '">' + pctText(t.move) + '</td>'
       + '<td class="num" title="' + esc(HINT.score) + '">' + fmtNum(t.score, 1) + '</td>'
@@ -545,11 +552,11 @@
   }
 
   // ---------- Alerts ----------
-  async function notify(msg) {
+  async function notify(msg, title) {
     if (!('Notification' in self) || Notification.permission !== 'granted') return;
     try {
       const reg = await navigator.serviceWorker.ready;
-      await reg.showNotification('Stock alert', { body: msg, icon: 'icon-192.png', badge: 'icon-192.png', tag: msg });
+      await reg.showNotification(title || 'Stock alert', { body: msg, icon: 'icon-192.png', badge: 'icon-192.png', tag: msg });
     } catch (e) { /* notifications unavailable */ }
   }
 
@@ -564,7 +571,26 @@
       for (const m of msgs) await notify(m);
     }
     if (changed) await kv.set('alerts', state.alerts);
+    await checkTrendChanges();
     render();
+  }
+
+  // Notify once when a stock's confirmed trend direction changes.
+  async function checkTrendChanges() {
+    const seen = (await kv.get('trendSeen')) || {};
+    let changed = false;
+    for (const sym of state.symbols) {
+      const c = state.cache[sym];
+      if (!c) continue;
+      const t = computeTrend(c.vals), p = t ? previousOf(c.vals) : null;
+      if (!p || !p.prev) continue;
+      const key = p.dir + '@' + p.until;
+      if (seen[sym] && seen[sym] !== key) {
+        await notify(sym + ': ' + p.prev.label + ' → ' + t.label + ' (since ' + fmtShortDate(p.until) + ')', 'Trend change');
+      }
+      if (seen[sym] !== key) { seen[sym] = key; changed = true; }
+    }
+    if (changed) await kv.set('trendSeen', seen);
   }
 
   // ---------- Detail dialog ----------

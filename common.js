@@ -182,20 +182,22 @@
     }
     if (!days.length) return null;
     // Confirmed direction segments; each remembers the label on its last day.
-    const segs = [{ dir: days[0].dir, start: days[0].d, last: days[0] }];
+    const segs = [{ dir: days[0].dir, start: days[0].d, last: days[0], startIdx: 0 }];
     let run = null;                                    // { dir, start, len, last }
     for (let i = 1; i < days.length; i++) {
       const cur = segs[segs.length - 1], day = days[i];
       if (day.dir === cur.dir) { cur.last = day; run = null; continue; }
       if (run && run.dir === day.dir) { run.len++; run.last = day; }
-      else run = { dir: day.dir, start: day.d, len: 1, last: day };
-      if (run.len >= hold) { segs.push({ dir: run.dir, start: run.start, last: run.last }); run = null; }
+      else run = { dir: day.dir, start: day.d, len: 1, last: day, startIdx: i };
+      if (run.len >= hold) { segs.push({ dir: run.dir, start: run.start, last: run.last, startIdx: run.startIdx, confIdx: i }); run = null; }
     }
     const today = days[days.length - 1], lastSeg = segs[segs.length - 1];
     const pick = seg => ({ label: seg.last.label, kind: seg.last.kind });
     if (today.dir === lastSeg.dir) {
       if (segs.length < 2) return { prev: null, days: days.length };
-      return { prev: pick(segs[segs.length - 2]), until: lastSeg.start, days: days.length };
+      // confirmedAgo: trading days since the change was confirmed (0 = confirmed today).
+      return { prev: pick(segs[segs.length - 2]), until: lastSeg.start, days: days.length,
+        dir: lastSeg.dir, confirmedOn: days[lastSeg.confIdx].d, confirmedAgo: days.length - 1 - lastSeg.confIdx };
     }
     // Today's direction is new (not yet held 3 days): the previous one is the last confirmed direction.
     let i = days.length - 1;
