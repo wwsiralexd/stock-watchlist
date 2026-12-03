@@ -164,36 +164,43 @@
   }
 
   // ---------- Previous trend ----------
-  // Works out the label for each past trading day, then finds the label before the current one.
-  // A new label counts only once it has held for `hold` trading days in a row.
+  // Works out the label for each past trading day, then finds the trend before the current one.
+  // The hold counts by direction: up (Strong uptrend, Uptrend, "Uptrend, weakening"),
+  // down (Strong downtrend, Downtrend, "Downtrend, easing") or sideways.
+  // A new direction counts only once it has held for `hold` trading days in a row.
+  const directionOf = kind => (kind === 'sup' || kind === 'up') ? 'up'
+    : (kind === 'sdown' || kind === 'down') ? 'down'
+    : kind === 'warn' ? null : 'side';
   function computePrevious(vals, hold) {
     hold = hold || 3;
     const days = [];                                   // oldest → newest
     for (let k = vals.length - 1; k >= 0; k--) {
       const t = computeTrend(vals.slice(k));
-      if (t) days.push({ d: vals[k].d, label: t.label, kind: t.kind });
+      if (!t) continue;
+      const dir = directionOf(t.kind) || (t.label.startsWith('Uptrend') ? 'up' : 'down');
+      days.push({ d: vals[k].d, label: t.label, kind: t.kind, dir });
     }
     if (!days.length) return null;
-    const segs = [{ label: days[0].label, kind: days[0].kind, start: days[0].d }];
-    let run = null;                                    // { label, kind, start, len }
+    // Confirmed direction segments; each remembers the label on its last day.
+    const segs = [{ dir: days[0].dir, start: days[0].d, last: days[0] }];
+    let run = null;                                    // { dir, start, len, last }
     for (let i = 1; i < days.length; i++) {
-      const cur = segs[segs.length - 1];
-      const day = days[i];
-      if (day.label === cur.label) { run = null; continue; }
-      if (run && run.label === day.label) run.len++;
-      else run = { label: day.label, kind: day.kind, start: day.d, len: 1 };
-      if (run.len >= hold) { segs.push({ label: run.label, kind: run.kind, start: run.start }); run = null; }
+      const cur = segs[segs.length - 1], day = days[i];
+      if (day.dir === cur.dir) { cur.last = day; run = null; continue; }
+      if (run && run.dir === day.dir) { run.len++; run.last = day; }
+      else run = { dir: day.dir, start: day.d, len: 1, last: day };
+      if (run.len >= hold) { segs.push({ dir: run.dir, start: run.start, last: run.last }); run = null; }
     }
-    const today = days[days.length - 1], last = segs[segs.length - 1];
-    if (today.label === last.label) {
+    const today = days[days.length - 1], lastSeg = segs[segs.length - 1];
+    const pick = seg => ({ label: seg.last.label, kind: seg.last.kind });
+    if (today.dir === lastSeg.dir) {
       if (segs.length < 2) return { prev: null, days: days.length };
-      const p = segs[segs.length - 2];
-      return { prev: { label: p.label, kind: p.kind }, until: last.start, days: days.length };
+      return { prev: pick(segs[segs.length - 2]), until: lastSeg.start, days: days.length };
     }
-    // Today's label is new (not yet held 3 days): the previous one is the last confirmed label.
+    // Today's direction is new (not yet held 3 days): the previous one is the last confirmed direction.
     let i = days.length - 1;
-    while (i > 0 && days[i - 1].label === today.label) i--;
-    return { prev: { label: last.label, kind: last.kind }, until: days[i].d, days: days.length };
+    while (i > 0 && days[i - 1].dir === today.dir) i--;
+    return { prev: pick(lastSeg), until: days[i].d, days: days.length };
   }
 
   // ---------- Alerts ----------

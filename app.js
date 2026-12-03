@@ -273,7 +273,7 @@
   // ---------- Trend display ----------
   const HINT = {
     chart: "3-Mo Chart: closing prices over the last 3 months (63 trading days), with the best-fit line dashed. At the right, today's candle on its own scale, with the dashed line at yesterday's close. Its size isn't comparable to the line.",
-    prev: 'Previous: the trend label before the current one, and the day the current one began. A label counts only once it has held for 3 trading days in a row.',
+    prev: 'Previous: the trend before the current one, and the day the current direction began. A new direction (up, down or sideways) counts only once it has held for 3 trading days in a row; Strong, plain and weakening/easing labels of the same direction count together.',
     trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 0.9 (or at most −0.9) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
     move: "3-Mo Move: ln(line's end value ÷ its start value) for the best-fit line over the last 63 trading days (about 3 months), shown as %. It's the slope × 63, the same number the Score uses",
     score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 0.9 (up) or at most −0.9 (down); Strong if at least 2.0 or at most −2.0',
@@ -307,7 +307,7 @@
   function prevCell(p) {
     if (!p) return '<td></td>';
     if (!p.prev) return '<td class="prevcell" title="' + esc(HINT.prev) + '">' + noChangeText(p) + '</td>';
-    return '<td class="prevcell" title="' + esc(p.prev.label + ' until ' + fmtShortDate(p.until) + ', when the current label began. ' + HINT.prev) + '">'
+    return '<td class="prevcell" title="' + esc(p.prev.label + ' until ' + fmtShortDate(p.until) + ', when the current direction began. ' + HINT.prev) + '">'
       + '<b class="tk-' + p.prev.kind + '">' + p.prev.label + '</b><span class="until">until ' + fmtShortDate(p.until) + '</span></td>';
   }
   function trendBlock(t, p) {
