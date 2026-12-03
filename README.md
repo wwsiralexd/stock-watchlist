@@ -28,7 +28,7 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
   - **Score:** that move divided by the stock's normal random range (daily volatility over the past year × √63 × 1.1).
   - **R²:** how steadily the price followed the line (0 to 1).
   - **50-day avg:** whether today's price is above or below its 50-day average, and whether today's 50-day average is higher (↑) or lower (↓) than the 50-day average 10 trading days ago.
-  - It's an Uptrend or Downtrend when the score is at least 1.0 *and* R² is at least 0.5, otherwise Sideways. If the 50-day check doesn't agree with the direction, it's "weakening" or "easing."
+  - It's an Uptrend or Downtrend when the score is at least 0.9 (or at most −0.9) *and* R² is at least 0.5, otherwise Sideways. If the 50-day check doesn't agree with the direction, it's "weakening" or "easing."
   - **Strong uptrend / Strong downtrend:** the score is at least 2.0 (or at most −2.0) *and* R² is at least 0.7, and the 50-day check agrees. Shown in a deeper color.
   - **Previous trend:** the label before the current one and the day the current one began, for example "Was Strong uptrend until Nov 20." The app works out the label for each past trading day from about 16 months of prices; a new label counts only once it has held for 3 trading days in a row. If it hasn't changed, it says "No change in the past year." On a computer it's the **Previous** column.
   - Sort by **Trend score** in the menu at the top right. The historical returns are still on the detail screen's period boxes.

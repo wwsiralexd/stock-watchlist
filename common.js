@@ -102,7 +102,7 @@
     days: 63,            // 3 months of trading days
     volDays: 250,        // past year of daily moves for the stock's normal volatility
     slopeFactor: 1.1,    // a best-fit line's change varies ~10% more than an endpoint change
-    minScore: 1.0,       // the move must be at least this many "random ranges"
+    minScore: 0.9,       // the move must be at least this many "random ranges"
     minR2: 0.5,          // and the path at least this steady
     strongScore: 2.0,    // "Strong" tier: about twice the normal random range
     strongR2: 0.7,       // and a clearly steady path

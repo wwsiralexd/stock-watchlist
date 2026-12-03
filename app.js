@@ -274,9 +274,9 @@
   const HINT = {
     chart: "3-Mo Chart: closing prices over the last 3 months (63 trading days), with the best-fit line dashed. At the right, today's candle on its own scale, with the dashed line at yesterday's close. Its size isn't comparable to the line.",
     prev: 'Previous: the trend label before the current one, and the day the current one began. A label counts only once it has held for 3 trading days in a row.',
-    trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 1.0 (or at most −1.0) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
+    trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 0.9 (or at most −0.9) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
     move: "3-Mo Move: ln(line's end value ÷ its start value) for the best-fit line over the last 63 trading days (about 3 months), shown as %. It's the slope × 63, the same number the Score uses",
-    score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 1.0 (up) or at most −1.0 (down); Strong if at least 2.0 or at most −2.0',
+    score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 0.9 (up) or at most −0.9 (down); Strong if at least 2.0 or at most −2.0',
     r2: 'R²: how steadily the daily closes followed the best-fit line, from 0 to 1. Trend if at least 0.5; Strong if at least 0.7',
     avg: '50-Day Average: today\'s price vs. today\'s 50-D Avg (the average of the last 50 trading days\' closes)',
   };
@@ -321,12 +321,12 @@
   }
   const LABEL_HINT = {
     'Strong uptrend': 'Strong uptrend: Score at least 2.0, R² at least 0.7, price above a rising 50-D Avg',
-    'Uptrend': 'Uptrend: Score at least 1.0, R² at least 0.5, price above a rising 50-D Avg',
-    'Uptrend, weakening': 'Uptrend, weakening: Score at least 1.0 and R² at least 0.5, but the price is below its 50-D Avg or the 50-D Avg isn\'t rising',
+    'Uptrend': 'Uptrend: Score at least 0.9, R² at least 0.5, price above a rising 50-D Avg',
+    'Uptrend, weakening': 'Uptrend, weakening: Score at least 0.9 and R² at least 0.5, but the price is below its 50-D Avg or the 50-D Avg isn\'t rising',
     'Strong downtrend': 'Strong downtrend: Score at most −2.0, R² at least 0.7, price below a falling 50-D Avg',
-    'Downtrend': 'Downtrend: Score at most −1.0, R² at least 0.5, price below a falling 50-D Avg',
-    'Downtrend, easing': 'Downtrend, easing: Score at most −1.0 and R² at least 0.5, but the price is above its 50-D Avg or the 50-D Avg isn\'t falling',
-    'Sideways': 'Sideways: Score between −1.0 and 1.0, or R² below 0.5, so no clear trend',
+    'Downtrend': 'Downtrend: Score at most −0.9, R² at least 0.5, price below a falling 50-D Avg',
+    'Downtrend, easing': 'Downtrend, easing: Score at most −0.9 and R² at least 0.5, but the price is above its 50-D Avg or the 50-D Avg isn\'t falling',
+    'Sideways': 'Sideways: Score between −0.9 and 0.9, or R² below 0.5, so no clear trend',
   };
   function trendCells(t, p) {
     if (!t) return '<td style="text-align:left" title="Fewer than about 64 trading days of prices"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td><td></td>';
