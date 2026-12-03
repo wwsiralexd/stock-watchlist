@@ -133,7 +133,7 @@
 
     // 3. Trend move along the line, the random range, and the score.
     const lineChange = slope * T.days;                        // in log terms
-    const move = (Math.exp(lineChange) - 1) * 100;            // % of the starting price
+    const move = lineChange * 100;                            // ln change of the line, in % (the number the score uses)
     const randomRange = vol * Math.sqrt(T.days) * T.slopeFactor;
     const score = randomRange > 0 ? lineChange / randomRange : 0;
 
@@ -159,7 +159,7 @@
       }
       else { label = 'Downtrend, easing'; kind = 'warn'; }
     }
-    return { label, kind, move, score, r2, vol: vol * 100, randomRange: (Math.exp(randomRange) - 1) * 100,
+    return { label, kind, move, score, r2, vol: vol * 100, randomRange: randomRange * 100,
       avgNow, avgThen, aboveAvg, avgRising };
   }
 

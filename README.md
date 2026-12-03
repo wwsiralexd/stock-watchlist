@@ -24,7 +24,7 @@ Sign up at https://twelvedata.com/pricing and choose the free plan. Copy your AP
 - **Charts:** tap a stock, then tap a period box (1D, 5D, 1M, 6M, YTD, 1Y) to chart that period. Switch between **Line** and **Candles** at the top right. 1D shows today's candle with its prices labeled. Long periods use weekly candles. Tap or drag on a chart to see that day's or week's open, high, low and close.
 - **Alerts, name or remove:** tap the stock.
 - **Trend label (start page):** each stock shows Strong uptrend, Uptrend, Strong downtrend, Downtrend, Sideways, "Uptrend, weakening" or "Downtrend, easing," based on the last 3 months (63 trading days):
-  - **3 mo:** the change along the best-fit line through the daily closes: the line's end value vs. its start value (not the actual starting price).
+  - **3 mo:** the change along the best-fit line through the daily closes, as ln(line's end value ÷ its start value), shown as %. It equals the line's slope × 63 and is exactly the number the score uses.
   - **Score:** that move divided by the stock's normal random range (daily volatility over the past year × √63 × 1.1).
   - **R²:** how steadily the price followed the line (0 to 1).
   - **50-day avg:** whether today's price is above or below its 50-day average, and whether today's 50-day average is higher (↑) or lower (↓) than the 50-day average 10 trading days ago.

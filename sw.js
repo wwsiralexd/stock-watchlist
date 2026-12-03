@@ -2,7 +2,7 @@
 // when Chrome allows it (Periodic Background Sync).
 importScripts('common.js');
 
-const VERSION = 'v20';
+const VERSION = 'v21';
 const SHELL = ['./', 'index.html', 'app.js', 'common.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
