@@ -202,7 +202,8 @@
     // Today's direction is new (not yet held 3 days): the previous one is the last confirmed direction.
     let i = days.length - 1;
     while (i > 0 && days[i - 1].dir === today.dir) i--;
-    return { prev: pick(lastSeg), until: days[i].d, days: days.length };
+    // pending: the new direction has appeared but hasn't held 3 days yet (pendingDays = 1 or 2).
+    return { prev: pick(lastSeg), until: days[i].d, days: days.length, pending: true, pendingDays: days.length - i };
   }
 
   // ---------- Alerts ----------

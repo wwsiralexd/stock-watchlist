@@ -313,6 +313,10 @@
   const NEW_DAYS = 5;   // show "New" for 5 trading days after a direction change is confirmed
   const isNew = p => !!(p && p.prev && p.confirmedAgo != null && p.confirmedAgo < NEW_DAYS);
   function newBadge(p) {
+    if (p && p.pending) {
+      return '<span class="newbadge pending" title="Possible trend change since ' + fmtShortDate(p.until)
+        + ' (day ' + p.pendingDays + ' of 3). It\'s confirmed once the new direction holds for 3 trading days in a row.">New?</span>';
+    }
     if (!isNew(p)) return '';
     return '<span class="newbadge" title="Trend direction changed on ' + fmtShortDate(p.until) + ' (confirmed '
       + fmtShortDate(p.confirmedOn) + ' after 3 trading days)">New</span>';
@@ -583,7 +587,7 @@
       const c = state.cache[sym];
       if (!c) continue;
       const t = computeTrend(c.vals), p = t ? previousOf(c.vals) : null;
-      if (!p || !p.prev) continue;
+      if (!p || !p.prev || p.pending) continue;     // notify only once a change is confirmed
       const key = p.dir + '@' + p.until;
       if (seen[sym] && seen[sym] !== key) {
         await notify(sym + ': ' + p.prev.label + ' → ' + t.label + ' (since ' + fmtShortDate(p.until) + ')', 'Trend change');
