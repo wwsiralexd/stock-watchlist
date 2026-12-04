@@ -52,7 +52,8 @@
   // Mini chart: the last 3 months as a line with its best-fit line (dashed), then today's candle in its own slot.
   // The candle is scaled to today's range and the previous close, so its shape is always readable;
   // the O/H/L/C row and the badge show how big the move was.
-  function sparkline(vals, days) {
+  function sparkline(vals, days, withCandle) {
+    if (withCandle === undefined) withCandle = true;
     if (!vals || vals.length < 2) return '<div class="spark"></div>';
     const today = vals[0];
     const past = vals.slice(0, days + 1).reverse();   // oldest → newest, through today
@@ -80,8 +81,17 @@
       + 'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'
       + '<polyline points="' + fitLine + '" fill="none" stroke="var(--text)" stroke-opacity=".55" stroke-width="1.2" '
       + 'stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg>';
-    if (today.o != null) {
-      // Today's candle, scaled to today's range and the previous close (dashed line).
+    if (withCandle) html += candleSvg(vals);
+    return html + '</div>';
+  }
+
+  // Today's candle, scaled to today's range and the previous close (dashed line).
+  function candleSvg(vals) {
+    const today = vals && vals[0];
+    if (!today || today.o == null) return '';
+    const H = 34, P = 2;
+    const md = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    {
       const pc = vals[1] ? vals[1].c : today.o;
       const clo = Math.min(today.l, pc), chi = Math.max(today.h, pc), cspan = chi - clo || 1;
       const cy = v => P + (1 - (v - clo) / cspan) * (H - 2 * P);
@@ -89,14 +99,13 @@
       const top = Math.min(cy(today.o), cy(today.c)), bot = Math.max(cy(today.o), cy(today.c));
       const candleHint = 'Today (' + md(today.d) + '): open ' + fmtPrice(today.o) + ' · high ' + fmtPrice(today.h)
         + ' · low ' + fmtPrice(today.l) + ' · close ' + fmtPrice(today.c) + (vals[1] ? ' · yesterday\'s close ' + fmtPrice(vals[1].c) : '');
-      html += '<svg class="sc" viewBox="0 0 18 ' + H + '"><title>' + esc(candleHint) + '</title>'
+      return '<svg class="sc" viewBox="0 0 18 ' + H + '"><title>' + esc(candleHint) + '</title>'
         + '<rect x="0" y="0" width="18" height="' + H + '" fill="transparent"/>'
         + '<line x1="0" x2="18" y1="' + cy(pc).toFixed(1) + '" y2="' + cy(pc).toFixed(1)
         + '" stroke="var(--muted)" stroke-dasharray="2 2" opacity=".6"/>'
         + '<line x1="9" x2="9" y1="' + cy(today.h).toFixed(1) + '" y2="' + cy(today.l).toFixed(1) + '" stroke="' + cc + '" stroke-width="1.5"/>'
         + '<rect x="5" y="' + top.toFixed(1) + '" width="8" height="' + Math.max(bot - top, 1.5).toFixed(1) + '" rx="1" fill="' + cc + '"/></svg>';
     }
-    return html + '</div>';
   }
 
   function ohlcRow(v) {
@@ -272,7 +281,8 @@
 
   // ---------- Trend display ----------
   const HINT = {
-    chart: "3-Mo Chart: closing prices over the last 3 months (63 trading days), with the best-fit line dashed. At the right, today's candle on its own scale, with the dashed line at yesterday's close. Its size isn't comparable to the line.",
+    chart: "3-Mo Chart: closing prices over the last 3 months (63 trading days), with the best-fit line dashed.",
+    today: "Today: today's candle, on its own scale with the dashed line at yesterday's close, and today's % change vs. yesterday's close.",
     prev: 'Previous: the trend before the current one, and the day the current direction began. A new direction (up, down or sideways) counts only once it has held for 3 trading days in a row; Strong, plain and weakening/easing labels of the same direction count together.',
     trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 0.9 (or at most −0.9) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
     move: "3-Mo Move: ln(line's end value ÷ its start value) for the best-fit line over the last 63 trading days (about 3 months), shown as %. It's the slope × 63, the same number the Score uses",
@@ -418,8 +428,9 @@
         + (err && r.price == null
           ? '<td colspan="10" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
-            + '<td class="sparkcell">' + sparkline(r.vals, 63) + '</td>'
-            + '<td class="ret"><span class="' + dirClass(r.r1d) + '" style="' + heat('r1d', r.r1d) + '">' + pctText(r.r1d) + '</span></td>'
+            + '<td class="sparkcell">' + sparkline(r.vals, 63, false) + '</td>'
+            + '<td class="ret todaycell"><div class="todaywrap">' + candleSvg(r.vals)
+            + '<span class="' + dirClass(r.r1d) + '" style="' + heat('r1d', r.r1d) + '">' + pctText(r.r1d) + '</span></div></td>'
             + trendCells(r.trend, r.trend ? previousOf(r.vals) : null))
         + '</tr>');
     }
@@ -889,6 +900,7 @@
   });
   const chartTh = document.querySelector('th[data-key="spark"]'); if (chartTh) chartTh.title = HINT.chart;
   const prevTh = document.querySelector('th.prevhead'); if (prevTh) prevTh.title = HINT.prev;
+  const todayTh = document.querySelector('th[data-key="r1d"]'); if (todayTh) todayTh.title = HINT.today;
   [['tmove', HINT.move], ['tr2', HINT.r2]].forEach(([k, h]) => {
     const th = document.querySelector('th[data-key="' + k + '"]'); if (th) th.title = h;
   });
