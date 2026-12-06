@@ -1,6 +1,7 @@
 (function () {
   'use strict';
-  const { kv, fetchSeries, computeReturns, computeTrend, computePrevious, evaluateAlert, isTriggered } = self.SW;
+  const { kv, fetchSeries, computeReturns, computeTrend, computePrevious, computeHistory, evaluateAlert, isTriggered } = self.SW;
+  const BENCH = 'VOO';   // market benchmark for "vs. VOO"
 
   const DEFAULT_SYMBOLS = [
     'ARM', 'GOOG', 'META', 'MSFT', 'MU', 'NVDA', 'RIVN', 'TSLA',
@@ -281,6 +282,7 @@
 
   // ---------- Trend display ----------
   const HINT = {
+    voo: 'vs. VOO: the 3-Mo Move minus VOO\'s 3-Mo Move over the same 63 trading days (both ln). Positive means it beat the market; negative means it lagged.',
     chart: "3-Mo Chart: closing prices over the last 3 months (63 trading days), with the best-fit line dashed.",
     today: "Today: today's candle, on its own scale with the dashed line at yesterday's close, and today's % change vs. yesterday's close.",
     prev: 'Previous: the trend before the current one, and the day the current direction began. A new direction (up, down or sideways) counts only once it has held for 3 trading days in a row; Strong, plain and weakening/easing labels of the same direction count together.',
@@ -296,11 +298,55 @@
       + '<span class="avgarrow ' + (t.avgRising ? 'up' : 'down') + '" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 50-D Avg 10 trading days ago">'
       + (t.avgRising ? '↑' : '↓') + '</span></span></span>';
   }
-  const prevMemo = new WeakMap();
+  const prevMemo = new WeakMap(), histMemo = new WeakMap();
+  function historyOf(vals) {
+    if (!vals) return [];
+    if (!histMemo.has(vals)) histMemo.set(vals, computeHistory(vals));
+    return histMemo.get(vals);
+  }
   function previousOf(vals) {
     if (!vals) return null;
-    if (!prevMemo.has(vals)) prevMemo.set(vals, computePrevious(vals, 3));
+    if (!prevMemo.has(vals)) prevMemo.set(vals, computePrevious(vals, 3, historyOf(vals)));
     return prevMemo.get(vals);
+  }
+
+  // ---------- Trend history strip ----------
+  const STRIP_DAYS = 250;   // about one year of trading days
+  const stripClass = k => (k === 'sup' || k === 'up') ? 'up' : (k === 'sdown' || k === 'down') ? 'down' : k === 'warn' ? 'warn' : 'side';
+  function historyStrip(vals) {
+    const all = historyOf(vals);
+    if (all.length < 2) return '';
+    const days = all.slice(-STRIP_DAYS), n = days.length;
+    const md = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    let segs = '', i = 0;
+    while (i < n) {
+      let j = i;
+      while (j + 1 < n && days[j + 1].label === days[i].label) j++;
+      const hint = md(days[i].d) + (j > i ? ' – ' + md(days[j].d) : '') + ': ' + days[i].label + ' (' + (j - i + 1) + ' day' + (j > i ? 's' : '') + ')';
+      segs += '<i class="hs-' + stripClass(days[i].kind) + '" style="flex:' + (j - i + 1) + '" title="' + esc(hint) + '"></i>';
+      i = j + 1;
+    }
+    let ticks = '';
+    for (let k = 1; k < n; k++) {
+      if (days[k].d.slice(0, 7) !== days[k - 1].d.slice(0, 7)) {
+        const x = (k / n * 100).toFixed(2), m = new Date(days[k].d + 'T12:00:00').toLocaleDateString(undefined, { month: 'narrow' });
+        ticks += '<b style="left:' + x + '%"></b><em style="left:' + x + '%">' + m + '</em>';
+      }
+    }
+    return '<div class="hstrip" title="Trend label for each trading day over the past year">'
+      + '<div class="hbar">' + segs + '</div><div class="hticks">' + ticks + '</div></div>';
+  }
+
+  // ---------- vs. VOO ----------
+  // The stock's 3-Mo Move minus VOO's 3-Mo Move over the same 63 trading days (both ln).
+  function vsBench(sym, vals, t) {
+    if (!t || sym === BENCH) return null;
+    const bc = state.cache[BENCH];
+    if (!bc || !bc.vals) return null;
+    const i = bc.vals.findIndex(v => v.d === vals[0].d);
+    if (i < 0) return null;
+    const bt = computeTrend(bc.vals.slice(i));
+    return bt ? t.move - bt.move : null;
   }
   function fmtShortDate(d) {
     const dt = new Date(d + 'T12:00:00'), sameYear = dt.getFullYear() === new Date().getFullYear();
@@ -331,11 +377,13 @@
     return '<span class="newbadge" title="Trend direction changed on ' + fmtShortDate(p.until) + ' (confirmed '
       + fmtShortDate(p.confirmedOn) + ' after 3 trading days)">New</span>';
   }
-  function trendBlock(t, p) {
+  function trendBlock(t, p, vals, rel, sym) {
     if (!t) return '<div class="trend"><span class="tpill side">Not enough history</span></div>';
     return '<div class="trend">'
       + '<div class="trow"><span><span class="tpill ' + t.kind + '">' + t.label + '</span>' + newBadge(p) + '</span>'
-      + '<span class="tmove num">3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b></span></div>'
+      + '<span class="tmove num">3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b>'
+      + '<span class="tvoo" title="' + esc(HINT.voo) + '">vs. ' + BENCH + ': ' + (sym === BENCH ? '—' : '<b class="' + dirClass(rel) + '">' + pctText(rel) + '</b>') + '</span></span></div>'
+      + historyStrip(vals)
       + prevLine(p)
       + '<div class="tdetail num">Score ' + fmtNum(t.score, 1) + ' · R² ' + t.r2.toFixed(2) + ' · ' + avgText(t) + '</div>'
       + '</div>';
@@ -349,11 +397,12 @@
     'Downtrend, easing': 'Downtrend, easing: Score at most −0.9 and R² at least 0.5, but the price is above its 50-D Avg or the 50-D Avg isn\'t falling',
     'Sideways': 'Sideways: Score between −0.9 and 0.9, or R² below 0.5, so no clear trend',
   };
-  function trendCells(t, p) {
-    if (!t) return '<td style="text-align:left" title="Fewer than about 64 trading days of prices"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td><td></td>';
-    return '<td style="text-align:left" title="' + esc(LABEL_HINT[t.label] || '') + '"><span class="tpill ' + t.kind + '">' + t.label + '</span>' + newBadge(p) + '</td>'
+  function trendCells(t, p, vals, rel, sym) {
+    if (!t) return '<td style="text-align:left" title="Fewer than about 64 trading days of prices"><span class="tpill side">Not enough history</span></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+    return '<td class="trendcell" style="text-align:left"><span title="' + esc(LABEL_HINT[t.label] || '') + '"><span class="tpill ' + t.kind + '">' + t.label + '</span>' + newBadge(p) + '</span>' + historyStrip(vals) + '</td>'
       + prevCell(p)
       + '<td class="num ' + dirClass(t.move) + '" title="' + esc(HINT.move) + '">' + pctText(t.move) + '</td>'
+      + '<td class="num ' + (sym === BENCH ? 'na' : dirClass(rel)) + '" title="' + esc(HINT.voo) + '">' + (sym === BENCH ? '—' : pctText(rel)) + '</td>'
       + '<td class="num" title="' + esc(HINT.score) + '">' + fmtNum(t.score, 1) + '</td>'
       + '<td class="num" title="' + esc(HINT.r2) + '">' + t.r2.toFixed(2) + '</td>'
       + '<td style="text-align:left">' + avgText(t) + '</td>';
@@ -365,7 +414,8 @@
       const c = state.cache[sym];
       const t = c ? computeTrend(c.vals) : null;
       return Object.assign({ sym, vals: c ? c.vals : null, trend: t,
-        tscore: t ? t.score : null, tmove: t ? t.move : null, tr2: t ? t.r2 : null },
+        tscore: t ? t.score : null, tmove: t ? t.move : null, tr2: t ? t.r2 : null,
+        tvoo: t ? vsBench(sym, c.vals, t) : null },
       (c && computeReturns(c.vals)) || {});
     });
     const { key, dir } = state.sort;
@@ -391,7 +441,7 @@
 
     if (!rows.length) {
       cardsEl.innerHTML = '<li class="empty">Your watchlist is empty. Add a ticker below.</li>';
-      rowsEl.innerHTML = '<tr><td colspan="11" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
+      rowsEl.innerHTML = '<tr><td colspan="12" class="empty">Your watchlist is empty. Add a ticker below.</td></tr>';
       $('alertBanner').style.display = 'none';
       return;
     }
@@ -418,7 +468,7 @@
         + ohlcRow(r.vals && r.vals[0])
         + (err && r.price == null
           ? '<div class="err">' + esc(err) + '</div>'
-          : trendBlock(r.trend, r.trend ? previousOf(r.vals) : null))
+          : trendBlock(r.trend, r.trend ? previousOf(r.vals) : null, r.vals, r.tvoo, r.sym))
         + '</li>');
 
       // Table row (PC)
@@ -426,12 +476,12 @@
         + '<td class="symcell"><div class="symwrap">' + (state.sort.key ? '' : '<span class="grip" title="Drag to reorder">⋮⋮</span>')
         + '<div class="symtext"><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + name + '</div></div></div></td>'
         + (err && r.price == null
-          ? '<td colspan="10" class="err" style="text-align:left">' + esc(err) + '</td>'
+          ? '<td colspan="11" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
             + '<td class="sparkcell">' + sparkline(r.vals, 63, false) + '</td>'
             + '<td class="ret todaycell"><div class="todaywrap">' + candleSvg(r.vals)
             + '<span class="' + dirClass(r.r1d) + '" style="' + heat('r1d', r.r1d) + '">' + pctText(r.r1d) + '</span></div></td>'
-            + trendCells(r.trend, r.trend ? previousOf(r.vals) : null))
+            + trendCells(r.trend, r.trend ? previousOf(r.vals) : null, r.vals, r.tvoo, r.sym))
         + '</tr>');
     }
     cardsEl.innerHTML = cards.join('');
@@ -542,7 +592,8 @@
     const finish = extra => { scheduleNext(); setStatus(lastUpdatedText() + (extra || '')); };
     if (!state.apiKey) { finish(); return; }
     const needsOhlc = s => { const v = state.cache[s].vals; return !v || !v.length || v[0].o == null; };   // saved before candles existed
-    const todo = state.symbols.filter(s => force || !state.cache[s] || needsOhlc(s) || Date.now() - state.cache[s].at > staleMs());
+    const want = state.symbols.includes(BENCH) ? state.symbols : state.symbols.concat(BENCH);   // VOO for "vs. VOO"
+    const todo = want.filter(s => force || !state.cache[s] || needsOhlc(s) || Date.now() - state.cache[s].at > staleMs());
     if (!todo.length) { finish(); return; }
 
     state.loading = true;
@@ -901,7 +952,7 @@
   const chartTh = document.querySelector('th[data-key="spark"]'); if (chartTh) chartTh.title = HINT.chart;
   const prevTh = document.querySelector('th.prevhead'); if (prevTh) prevTh.title = HINT.prev;
   const todayTh = document.querySelector('th[data-key="r1d"]'); if (todayTh) todayTh.title = HINT.today;
-  [['tmove', HINT.move], ['tr2', HINT.r2]].forEach(([k, h]) => {
+  [['tmove', HINT.move], ['tr2', HINT.r2], ['tvoo', HINT.voo]].forEach(([k, h]) => {
     const th = document.querySelector('th[data-key="' + k + '"]'); if (th) th.title = h;
   });
   document.querySelectorAll('th[data-key="tscore"]').forEach(th => { if (th.textContent.trim() === 'Score') th.title = HINT.score; });

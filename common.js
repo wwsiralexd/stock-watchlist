@@ -171,15 +171,20 @@
   const directionOf = kind => (kind === 'sup' || kind === 'up') ? 'up'
     : (kind === 'sdown' || kind === 'down') ? 'down'
     : kind === 'warn' ? null : 'side';
-  function computePrevious(vals, hold) {
-    hold = hold || 3;
-    const days = [];                                   // oldest → newest
+  // The label for every past trading day that has enough history, oldest → newest.
+  function computeHistory(vals) {
+    const days = [];
     for (let k = vals.length - 1; k >= 0; k--) {
       const t = computeTrend(vals.slice(k));
       if (!t) continue;
       const dir = directionOf(t.kind) || (t.label.startsWith('Uptrend') ? 'up' : 'down');
       days.push({ d: vals[k].d, label: t.label, kind: t.kind, dir });
     }
+    return days;
+  }
+  function computePrevious(vals, hold, history) {
+    hold = hold || 3;
+    const days = history || computeHistory(vals);
     if (!days.length) return null;
     // Confirmed direction segments; each remembers the label on its last day.
     const segs = [{ dir: days[0].dir, start: days[0].d, last: days[0], startIdx: 0 }];
@@ -240,5 +245,5 @@
     return (a.above != null && price >= a.above) || (a.below != null && price <= a.below);
   }
 
-  g.SW = { kv, fetchSeries, computeReturns, computeTrend, computePrevious, TREND, monthsBack, evaluateAlert, isTriggered };
+  g.SW = { kv, fetchSeries, computeReturns, computeTrend, computePrevious, computeHistory, TREND, monthsBack, evaluateAlert, isTriggered };
 })(typeof self !== 'undefined' ? self : globalThis);
