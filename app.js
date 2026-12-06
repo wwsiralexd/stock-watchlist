@@ -292,9 +292,9 @@
   };
   const fmtNum = (n, d) => n == null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
   function avgText(t) {
-    return '<span title="' + esc(HINT.avg) + '">Price ' + (t.aboveAvg ? 'Above' : 'Below') + ' 50-D Avg</span>'
-      + '<span class="avgarrow" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 50-D Avg 10 trading days ago">'
-      + (t.avgRising ? '↑' : '↓') + '</span>';
+    return '<span title="' + esc(HINT.avg) + '">Price ' + (t.aboveAvg ? 'Above' : 'Below') + ' <span class="nowrap">50-D Avg'
+      + '<span class="avgarrow ' + (t.avgRising ? 'up' : 'down') + '" title="50-D Avg ' + (t.avgRising ? 'rising' : 'falling') + ' vs. 50-D Avg 10 trading days ago">'
+      + (t.avgRising ? '↑' : '↓') + '</span></span></span>';
   }
   const prevMemo = new WeakMap();
   function previousOf(vals) {
