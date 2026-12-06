@@ -381,7 +381,7 @@
     if (!t) return '<div class="trend"><span class="tpill side">Not enough history</span></div>';
     return '<div class="trend">'
       + '<div class="trow"><span><span class="tpill ' + t.kind + '">' + t.label + '</span>' + newBadge(p) + '</span>'
-      + '<span class="tmove num">3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b>'
+      + '<span class="tmove num"><span>3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b></span>'
       + '<span class="tvoo" title="' + esc(HINT.voo) + '">vs. ' + BENCH + ': ' + (sym === BENCH ? '—' : '<b class="' + dirClass(rel) + '">' + pctText(rel) + '</b>') + '</span></span></div>'
       + historyStrip(vals)
       + prevLine(p)
@@ -465,7 +465,6 @@
         + '<div class="px"><div class="price num">' + fmtPrice(r.price) + '</div>'
         + '<span class="badge num ' + badgeCls + '">' + pctText(r.r1d) + '</span></div>'
         + '</div>'
-        + ohlcRow(r.vals && r.vals[0])
         + (err && r.price == null
           ? '<div class="err">' + esc(err) + '</div>'
           : trendBlock(r.trend, r.trend ? previousOf(r.vals) : null, r.vals, r.tvoo, r.sym))
