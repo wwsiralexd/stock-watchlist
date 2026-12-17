@@ -70,11 +70,12 @@
     const xs = i => ((i / (n - 1)) * W).toFixed(1);
     const line = past.map((v, i) => xs(i) + ',' + y(v.c).toFixed(1)).join(' ');
     const fitLine = fit.map((f, i) => xs(i) + ',' + y(f).toFixed(1)).join(' ');
-    const color = today.c >= past[0].c ? 'var(--up)' : 'var(--down)';
+    // Colored by the slope of the best-fit line, so it always matches the sign of the 2-Mo Move.
+    const color = b >= 0 ? 'var(--up)' : 'var(--down)';
     const closes = past.map(v => v.c);
     const md = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const lineHint = '2-Mo: ' + md(past[0].d) + ' close ' + fmtPrice(past[0].c) + ' → ' + md(today.d) + ' close ' + fmtPrice(today.c)
-      + ' (' + pctText((today.c / past[0].c - 1) * 100) + ') · Low ' + fmtPrice(Math.min(...closes)) + ' · High ' + fmtPrice(Math.max(...closes));
+      + ' · 2-Mo Move ' + pctText(b * (n - 1) * 100) + ' · Low ' + fmtPrice(Math.min(...closes)) + ' · High ' + fmtPrice(Math.max(...closes));
     let html = '<div class="spark"><svg class="sl" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">'
       + '<title>' + esc(lineHint) + '</title>'
       + '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="' + color + '" opacity=".12"/>'
