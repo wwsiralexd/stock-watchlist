@@ -99,7 +99,7 @@
   // ---------- Trend ----------
   // Settings agreed for the trend label.
   const TREND = {
-    days: 63,            // 3 months of trading days
+    days: 42,            // about 2 months of trading days
     volDays: 250,        // past year of daily moves for the stock's normal volatility
     slopeFactor: 1.1,    // a best-fit line's change varies ~10% more than an endpoint change
     minScore: 0.9,       // the move must be at least this many "random ranges"
@@ -122,7 +122,7 @@
     const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
     const vol = Math.sqrt(rets.reduce((a, r) => a + (r - mean) * (r - mean), 0) / (rets.length - 1));
 
-    // 2. Best-fit line through the log of the last 64 closes (63 daily steps), oldest first.
+    // 2. Best-fit line through the log of the last days+1 closes (days daily steps), oldest first.
     const ys = vals.slice(0, T.days + 1).reverse().map(v => Math.log(v.c));
     const n = ys.length;
     const xm = (n - 1) / 2, ym = ys.reduce((a, b) => a + b, 0) / n;

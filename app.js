@@ -50,7 +50,7 @@
   }
 
   // ---------- Charts (SVG) ----------
-  // Mini chart: the last 3 months as a line with its best-fit line (dashed), then today's candle in its own slot.
+  // Mini chart: the trend window (2 months) as a line with its best-fit line (dashed), then today's candle in its own slot.
   // The candle is scaled to today's range and the previous close, so its shape is always readable;
   // the O/H/L/C row and the badge show how big the move was.
   function sparkline(vals, days, withCandle) {
@@ -59,7 +59,7 @@
     const today = vals[0];
     const past = vals.slice(0, days + 1).reverse();   // oldest → newest, through today
     const W = 100, H = 34, P = 2;
-    // Best-fit line through the log of the closes: the same line the 3-Mo Move and R² come from.
+    // Best-fit line through the log of the closes: the same line the 2-Mo Move and R² come from.
     const n = past.length, ys = past.map(v => Math.log(v.c)), xm = (n - 1) / 2, ym = ys.reduce((a, b) => a + b, 0) / n;
     let sxy = 0, sxx = 0;
     ys.forEach((yv, x) => { sxy += (x - xm) * (yv - ym); sxx += (x - xm) * (x - xm); });
@@ -73,7 +73,7 @@
     const color = today.c >= past[0].c ? 'var(--up)' : 'var(--down)';
     const closes = past.map(v => v.c);
     const md = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    const lineHint = '3-Mo: ' + md(past[0].d) + ' close ' + fmtPrice(past[0].c) + ' → ' + md(today.d) + ' close ' + fmtPrice(today.c)
+    const lineHint = '2-Mo: ' + md(past[0].d) + ' close ' + fmtPrice(past[0].c) + ' → ' + md(today.d) + ' close ' + fmtPrice(today.c)
       + ' (' + pctText((today.c / past[0].c - 1) * 100) + ') · Low ' + fmtPrice(Math.min(...closes)) + ' · High ' + fmtPrice(Math.max(...closes));
     let html = '<div class="spark"><svg class="sl" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">'
       + '<title>' + esc(lineHint) + '</title>'
@@ -282,13 +282,13 @@
 
   // ---------- Trend display ----------
   const HINT = {
-    voo: 'vs. VOO: the 3-Mo Move minus VOO\'s 3-Mo Move over the same 63 trading days (both ln). Positive means it beat the market; negative means it lagged.',
-    chart: "3-Mo Chart: closing prices over the last 3 months (63 trading days), with the best-fit line dashed.",
+    voo: 'vs. VOO: the 2-Mo Move minus VOO\'s 2-Mo Move over the same 42 trading days (both ln). Positive means it beat the market; negative means it lagged.',
+    chart: "2-Mo Chart: closing prices over the last 2 months (42 trading days), with the best-fit line dashed.",
     today: "Today: today's candle, on its own scale with the dashed line at yesterday's close, and today's % change vs. yesterday's close.",
     prev: 'Previous: the trend before the current one, and the day the current direction began. A new direction (up, down or sideways) counts only once it has held for 3 trading days in a row; Strong, plain and weakening/easing labels of the same direction count together.',
     trend: 'Trend: Strong uptrend/downtrend if Score is at least 2.0 (or at most −2.0) and R² is at least 0.7; Uptrend/Downtrend if Score is at least 0.9 (or at most −0.9) and R² is at least 0.5; "weakening"/"easing" if the 50-day check disagrees; otherwise Sideways',
-    move: "3-Mo Move: ln(line's end value ÷ its start value) for the best-fit line over the last 63 trading days (about 3 months), shown as %. It's the slope × 63, the same number the Score uses",
-    score: 'Score: 3-Mo Move ÷ random range (daily volatility over the past year × √63 × 1.1). Trend if at least 0.9 (up) or at most −0.9 (down); Strong if at least 2.0 or at most −2.0',
+    move: "2-Mo Move: ln(line's end value ÷ its start value) for the best-fit line over the last 42 trading days (about 2 months), shown as %. It's the slope × 63, the same number the Score uses",
+    score: 'Score: 2-Mo Move ÷ random range (daily volatility over the past year × √42 × 1.1). Trend if at least 0.9 (up) or at most −0.9 (down); Strong if at least 2.0 or at most −2.0',
     r2: 'R²: how steadily the daily closes followed the best-fit line, from 0 to 1. Trend if at least 0.5; Strong if at least 0.7',
     avg: '50-Day Average: today\'s price vs. today\'s 50-D Avg (the average of the last 50 trading days\' closes)',
   };
@@ -338,7 +338,7 @@
   }
 
   // ---------- vs. VOO ----------
-  // The stock's 3-Mo Move minus VOO's 3-Mo Move over the same 63 trading days (both ln).
+  // The stock's 2-Mo Move minus VOO's 2-Mo Move over the same 42 trading days (both ln).
   function vsBench(sym, vals, t) {
     if (!t || sym === BENCH) return null;
     const bc = state.cache[BENCH];
@@ -381,7 +381,7 @@
     if (!t) return '<div class="trend"><span class="tpill side">Not enough history</span></div>';
     return '<div class="trend">'
       + '<div class="trow"><span><span class="tpill ' + t.kind + '">' + t.label + '</span>' + newBadge(p) + '</span>'
-      + '<span class="tmove num"><span>3 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b></span>'
+      + '<span class="tmove num"><span>2 mo: <b class="' + dirClass(t.move) + '">' + pctText(t.move) + '</b></span>'
       + '<span class="tvoo" title="' + esc(HINT.voo) + '">vs. ' + BENCH + ': ' + (sym === BENCH ? '—' : '<b class="' + dirClass(rel) + '">' + pctText(rel) + '</b>') + '</span></span></div>'
       + historyStrip(vals)
       + prevLine(p)
@@ -461,7 +461,7 @@
       cards.push('<li class="card' + (hit ? ' triggered' : '') + '" data-sym="' + esc(r.sym) + '">'
         + '<div class="top">'
         + '<div class="who"><div class="sym">' + esc(r.sym) + bell + '</div><div class="name">' + (name || '&nbsp;') + '</div></div>'
-        + sparkline(r.vals, 63)
+        + sparkline(r.vals, self.SW.TREND.days)
         + '<div class="px"><div class="price num">' + fmtPrice(r.price) + '</div>'
         + '<span class="badge num ' + badgeCls + '">' + pctText(r.r1d) + '</span></div>'
         + '</div>'
@@ -477,7 +477,7 @@
         + (err && r.price == null
           ? '<td colspan="11" class="err" style="text-align:left">' + esc(err) + '</td>'
           : '<td class="price">' + fmtPrice(r.price) + '</td>'
-            + '<td class="sparkcell">' + sparkline(r.vals, 63, false) + '</td>'
+            + '<td class="sparkcell">' + sparkline(r.vals, self.SW.TREND.days, false) + '</td>'
             + '<td class="ret todaycell"><div class="todaywrap">' + candleSvg(r.vals)
             + '<span class="' + dirClass(r.r1d) + '" style="' + heat('r1d', r.r1d) + '">' + pctText(r.r1d) + '</span></div></td>'
             + trendCells(r.trend, r.trend ? previousOf(r.vals) : null, r.vals, r.tvoo, r.sym))
